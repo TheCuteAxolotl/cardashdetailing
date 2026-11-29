@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { normalizeBookingTime } from "@/lib/booking-availability";
+import BookingReminderDialog from "@/components/BookingReminderDialog";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 import { bookingOwnerNotes, bookingServiceAddress } from "@/lib/booking-owner-details";
 
@@ -80,6 +81,7 @@ export default function BookingDetailsEditor({
     preferredTime: normalizeBookingTime(booking.preferredTime) || "",
     quotedPrice: booking.quotedPrice == null ? "" : String(booking.quotedPrice),
   });
+  const [showReminder, setShowReminder] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(booking.status);
   const [revision, setRevision] = useState(booking.updatedAt);
@@ -108,11 +110,14 @@ export default function BookingDetailsEditor({
   }, [booking.id, photosReload]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving) onClose();
+      if (event.key === "Escape" && !saving) {
+        if (showReminder) setShowReminder(false);
+        else onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, saving]);
+  }, [onClose, saving, showReminder]);
 
   async function changeBooking(remove: boolean) {
     const prompt = remove ? "Archive this booking? The owner can restore it from history." : "Cancel this booking and release its time slot? Customers who opted into texts may receive a cancellation message.";
@@ -157,6 +162,8 @@ export default function BookingDetailsEditor({
     } finally { setSaving(false); }
   }
 
+  if (showReminder) return <BookingReminderDialog booking={booking} onClose={() => setShowReminder(false)} />;
+
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center overflow-y-auto bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="booking-editor-title">
       <button aria-label="Close booking editor" type="button" onClick={onClose} disabled={saving} className="fixed inset-0 cursor-default" />
@@ -170,6 +177,16 @@ export default function BookingDetailsEditor({
             </div>
             <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 text-xl text-[#d9d2c7]">×</button>
           </div>
+          {status === "confirmed" && (
+            <div className="mt-3">
+              <button type="button" disabled={saving || !booking.customerPhone?.trim()}
+                onClick={() => setShowReminder(true)}
+                className="rounded-xl border border-[#6EAEC6]/40 px-4 py-3 text-sm font-semibold text-[#B9E0EC] disabled:opacity-50">
+                Send reminder text
+              </button>
+              <p className="mt-1 text-xs text-[#aaa49b]">{booking.customerPhone?.trim() ? "Preview uses the saved appointment details." : "Add and save a customer phone number first."}</p>
+            </div>
+          )}
         </header>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-7">
           <section className="rounded-2xl border border-[#d6b779]/40 bg-[#29261f] p-4 sm:p-5">
