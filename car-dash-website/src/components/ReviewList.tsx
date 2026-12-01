@@ -82,7 +82,9 @@ export default function ReviewList() {
     );
   }
 
-  const reviews = data.reviews.filter((review) => review.text);
+  const reviews = data.reviews
+    .filter((review) => review.text)
+    .sort((a, b) => (Date.parse(b.publishTime || "") || 0) - (Date.parse(a.publishTime || "") || 0));
   const total = data.reviewCount ?? 0;
   // Google doesn't share the star breakdown. A 5.0 average means every review is
   // five stars, so the bars are shown only then; otherwise they'd be a guess.
@@ -125,7 +127,7 @@ export default function ReviewList() {
         {reviews.map((review) => <Review key={review.id} review={review} />)}
         <div className={styles.footer}>
           <a href={data.googleMapsUri} target="_blank" rel="noreferrer" className={styles.all}>See all {total || ""} reviews on Google <span aria-hidden="true">→</span></a>
-          <p className={styles.attribution}>Reviews shown in Google’s relevance order. Names, ratings and links are provided by <span translate="no">Google Maps</span>.</p>
+          <p className={styles.attribution}>Newest reviews first. Names, ratings and links are provided by <span translate="no">Google Maps</span>.</p>
         </div>
       </div>
     </div>
