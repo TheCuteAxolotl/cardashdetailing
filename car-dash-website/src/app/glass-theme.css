@@ -1,0 +1,182 @@
+/*
+ * Frosted glass workspace theme (default for owner + staff).
+ * A full-screen photo or gradient the user picks sits behind everything;
+ * sidebar, bars and cards are dark frosted glass with an ice-blue accent.
+ */
+
+.cd-glass-bg { display: none; }
+
+@media screen {
+  .owner-app[data-appearance="glass"] {
+    --g-panel: rgba(16, 20, 28, .46);
+    --g-panel-strong: rgba(14, 18, 25, .72);
+    --g-edge: rgba(255, 255, 255, .13);
+    --g-edge-soft: rgba(255, 255, 255, .08);
+    --g-ink: #eef3fa;
+    --g-muted: rgba(226, 235, 247, .62);
+    --g-accent: #b9d6ff;
+    --g-accent-ink: #0d1726;
+    --g-blur: blur(22px) saturate(1.35);
+    isolation: isolate;
+    font-family: var(--font-geist-sans), "Inter", system-ui, -apple-system, sans-serif;
+  }
+
+  /* The picture behind the whole workspace. */
+  .owner-app[data-appearance="glass"] > .cd-glass-bg {
+    display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-color: #10141b; background-size: cover; background-position: center;
+    animation: cdGlassIn .9s ease both;
+  }
+  .owner-app[data-appearance="glass"] > .cd-glass-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(6,9,14,calc(var(--cd-dim, .45) * .7)) 0%, rgba(6,9,14,var(--cd-dim, .45)) 55%, rgba(6,9,14,calc(var(--cd-dim, .45) + .15)) 100%);
+  }
+  @keyframes cdGlassIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+
+  /* Let the picture show through the page canvas. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"],
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(.owner-shell-content, main, .console-home, .owner-app-home) {
+    background: transparent !important;
+    color: var(--g-ink) !important;
+  }
+
+  /* Chrome: sidebar, top bar, drawer, bottom nav, search. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(.owner-workspace-sidebar, .owner-mobile-drawer) {
+    background: rgba(12, 16, 23, .5) !important;
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    border-color: var(--g-edge-soft) !important;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(.console-topbar, .owner-mobile-context-bar, .owner-mobile-bottom-nav) {
+    background: rgba(12, 16, 23, .42) !important;
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    border-color: var(--g-edge-soft) !important;
+    box-shadow: none !important;
+  }
+
+  /* Every flat panel becomes a frosted card. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .owner-shell-content :is(section, article, form, aside, div, li, details):is([class*="bg-[#"], [class~="bg-white"]):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[1"], [class*="rounded-[2"]) {
+    background: var(--g-panel) !important;
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    border-color: var(--g-edge) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 18px 50px rgba(0,0,0,.18);
+    color: var(--g-ink);
+  }
+  /* Panels inside panels: a lighter tint, no second blur. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .owner-shell-content [class*="bg-[#"] :is(section, article, div, li)[class*="bg-[#"] {
+    background: rgba(255,255,255,.055) !important;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: none;
+  }
+  /* Modals and pop-overs stay readable over busy photos. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is([role="dialog"], [aria-modal="true"]) :is(div, section, form)[class*="bg-[#"] {
+    background: var(--g-panel-strong) !important;
+  }
+
+  /* Settings page panel */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] section[aria-label="Workspace preferences"] {
+    margin-top: 24px; border-radius: 24px; border: 1px solid var(--g-edge);
+    background: var(--g-panel-strong); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] section[aria-label="Workspace preferences"] label[class*="rounded-xl"] { border-color: var(--g-edge) !important; background: rgba(255,255,255,.04); }
+
+  /* Text */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(h1, h2, h3) {
+    color: var(--g-ink) !important; letter-spacing: -.025em !important; font-weight: 500 !important;
+    font-family: var(--font-geist-sans, "Inter"), system-ui, -apple-system, sans-serif !important;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard .cap {
+    font-family: var(--font-geist-sans, "Inter"), system-ui, sans-serif !important;
+    font-size: 10.5px !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: .1em !important;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard .stat b { font-weight: 400; font-size: 32px; letter-spacing: -.03em; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(p, span, small, dt, th)[class*="text-[#"]:not([class*="text-[#d6b779]"]):not([class*="text-[#e"]) { color: var(--g-muted) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(p, span)[class*="uppercase"] { color: rgba(226,235,247,.55) !important; letter-spacing: .14em; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is([class*="text-[#d6b779]"], [class*="text-[#e5c995]"], [class*="text-[#ddc698]"], [class*="text-[#ebd3a5]"]) { color: var(--g-accent) !important; }
+
+  /* Forms */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    background-color: rgba(8, 11, 17, .45) !important;
+    border-color: rgba(255,255,255,.16) !important;
+    color: var(--g-ink) !important;
+    border-radius: 12px;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(input, select, textarea):focus { border-color: var(--g-accent) !important; box-shadow: 0 0 0 3px rgba(185,214,255,.18) !important; outline: none; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(input, textarea)::placeholder { color: rgba(226,235,247,.42) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] select option { background: #141922; color: #eef3fa; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--g-accent); }
+
+  /* Tables */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] thead { background: rgba(255,255,255,.05) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(th, td) { border-color: var(--g-edge-soft) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] tbody tr:hover { background: rgba(255,255,255,.04); }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is([class*="border-white"], [class*="border-[#"]) { border-color: var(--g-edge) !important; }
+
+  /* Sidebar nav: soft rows, ice-blue pill for the current page. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .owner-nav-link { color: rgba(226,235,247,.78) !important; border-radius: 12px !important; transition: background .2s ease, color .2s ease; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .owner-nav-link:hover { background: rgba(255,255,255,.07) !important; color: #fff !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(.owner-nav-link-active, .owner-nav-link[aria-current="page"]) {
+    background: rgba(185,214,255,.9) !important; color: var(--g-accent-ink) !important;
+    box-shadow: 0 8px 24px rgba(120,170,240,.25), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(.owner-nav-link-active, .owner-nav-link[aria-current="page"]) :is(span, svg) { color: var(--g-accent-ink) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] details > summary { color: rgba(226,235,247,.5) !important; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .owner-mobile-bottom-nav :is(a, button)[aria-current="page"] { color: var(--g-accent) !important; }
+
+  /* Buttons: gold primaries become ice-blue pills; outlines become glass. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(a, button)[class~="bg-[#d6b779]"],
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(button, a, input[type="submit"]):is([class~="bg-[#111]"], [class~="bg-[#171411]"], [class~="bg-[#6EAEC6]"]) {
+    background: var(--g-accent) !important; color: var(--g-accent-ink) !important;
+    border-color: transparent !important;
+    box-shadow: 0 8px 22px rgba(120,170,240,.22), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(a, button)[class~="bg-[#d6b779]"] :is(svg, span) { color: var(--g-accent-ink) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(a, button):is([class~="bg-white"], [class*="bg-[#2"], [class*="bg-[#3"]) {
+    background: rgba(255,255,255,.08) !important; color: var(--g-ink) !important; border-color: rgba(255,255,255,.16) !important;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] :is(a, button):is([class~="bg-white"], [class*="bg-[#2"], [class*="bg-[#3"]):hover { background: rgba(255,255,255,.14) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] [class*="bg-[#d6b779]/"] { background-color: rgba(185,214,255,.14) !important; }
+
+  /* Daily board */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard {
+    --bg: transparent; --panel: var(--g-panel); --line: var(--g-edge); --ink: var(--g-ink); --muted: var(--g-muted); --gold: var(--g-accent);
+    background: transparent !important;
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard :is(.box, .stat, .quick) {
+    background: var(--g-panel) !important;
+    -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    border: 1px solid var(--g-edge) !important; border-radius: 20px !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 18px 50px rgba(0,0,0,.18);
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard .row { background: transparent !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-workboard :is(.on, .daily-switch button[aria-pressed="true"]) { background: var(--g-accent) !important; color: var(--g-accent-ink) !important; }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-feature-tile {
+    background: var(--g-panel); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+    border-color: var(--g-edge); border-radius: 16px; color: var(--g-ink);
+  }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-feature-chip { border-radius: 12px; background: rgba(185,214,255,.1); border-color: rgba(185,214,255,.25); color: var(--g-accent); }
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] .cd-feature-text small { color: var(--g-muted); }
+
+  /* Status / count badges become soft pills. */
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] span[class*="rounded-full"][class*="bg-[#d6b779]/"],
+  .editorial-theme .console-shell.owner-app[data-appearance="glass"] span[class*="rounded-full"][class*="bg-emerald"] { color: var(--g-accent) !important; }
+}
+
+/* Background picker (Settings) */
+.cd-bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.cd-bg-tile {
+  display: grid; gap: 7px; padding: 6px; border-radius: 16px; text-align: left;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: inherit; cursor: pointer;
+  transition: border-color .2s ease, transform .2s ease;
+}
+.cd-bg-tile:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.3); }
+.cd-bg-tile[aria-checked="true"] { border-color: #b9d6ff; box-shadow: 0 0 0 2px rgba(185,214,255,.35); }
+.cd-bg-tile:focus-visible { outline: 2px solid #b9d6ff; outline-offset: 2px; }
+.cd-bg-thumb { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 11px; background-color: #1a2029; background-size: cover; background-position: center; color: #b9d6ff; }
+.cd-bg-upload .cd-bg-thumb { border: 1px dashed rgba(185,214,255,.45); background: rgba(185,214,255,.06); }
+.cd-bg-name { padding: 0 4px 2px; font-size: 12.5px; font-weight: 500; }
+.cd-bg-dim { display: grid; gap: 8px; margin-top: 14px; font-size: 13px; }
+.cd-bg-dim span { display: flex; justify-content: space-between; }
+.cd-bg-dim input { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) { .owner-app[data-appearance="glass"] > .cd-glass-bg { animation: none; } }

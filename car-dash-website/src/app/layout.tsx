@@ -5,6 +5,7 @@ import "./scroll-reveal.css";
 import "./editorial-theme.css";
 import "./owner-command-center.css";
 import "./graphite-theme.css";
+import "./glass-theme.css";
 import SiteChrome from "@/components/SiteChrome";
 import StructuredData from "@/components/StructuredData";
 import { localBusinessSchema, SITE_URL } from "@/lib/seo";

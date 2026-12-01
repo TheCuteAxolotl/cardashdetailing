@@ -2,6 +2,8 @@
 
 import WorkboardHome from "./WorkboardHome";
 import { appearances, appearanceFor, employeePreview, savePreference, type Appearance } from "@/lib/workspace-preferences";
+import { BACKGROUND_EVENT, backgroundCss, backgroundFor, type BackgroundChoice } from "@/lib/workspace-preferences";
+import WorkspaceBackgroundPicker from "@/components/WorkspaceBackgroundPicker";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -198,6 +200,14 @@ export default function OwnerShell({ children, user, permissions = [] }: { child
   const owner = user.role === "owner" && !preview;
   const [appearance, setAppearance] = useState<Appearance>(() => appearanceFor(user.id));
   const [preferenceError, setPreferenceError] = useState("");
+  const [background, setBackground] = useState<BackgroundChoice>(() => backgroundFor(user.id));
+  useEffect(() => {
+    const sync = () => setBackground(backgroundFor(user.id));
+    sync();
+    window.addEventListener(BACKGROUND_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(BACKGROUND_EVENT, sync); window.removeEventListener("storage", sync); };
+  }, [user.id]);
   function choose(setting: "appearance" | "view", value: string) {
     try {
       savePreference(user.id, setting, value);
@@ -329,7 +339,8 @@ export default function OwnerShell({ children, user, permissions = [] }: { child
   const showDailyBoard = (isOwnerHome || isStaffHome) && !fullWorkspace && (owner || permissions.includes("bookings"));
 
   return (
-    <div data-appearance={appearance} data-palette={appearances.slice(2).some(theme => theme.id === appearance) || undefined} className="console-shell owner-app min-h-screen bg-[#111110] text-[#f4efe5]">
+    <div data-appearance={appearance} data-palette={(appearance !== "glass" && appearances.slice(2).some(theme => theme.id === appearance)) || undefined} className="console-shell owner-app min-h-screen bg-[#111110] text-[#f4efe5]">
+      {appearance === "glass" && <div aria-hidden="true" className="cd-glass-bg" style={{ backgroundImage: backgroundCss(background), ["--cd-dim" as string]: String(background.dim / 100) }} />}
       <aside aria-label={owner ? "Owner workspace sidebar" : "Staff workspace sidebar"} className="owner-workspace-sidebar fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-white/10 bg-[#1b1b1a] text-[#f4eee5] xl:flex">
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
           <img src="/favicon.png" alt="Car Dash" className="h-10 w-10 rounded-xl border border-[#d6b779]/25 bg-[#25241f] p-1.5 object-contain" />
@@ -478,6 +489,7 @@ export default function OwnerShell({ children, user, permissions = [] }: { child
                 <span aria-hidden="true" className="ml-auto flex gap-1">{colors.map(color => <i key={color} className="h-3 w-3 rounded-full border border-gray-500" style={{ backgroundColor: color }} />)}</span>
               </label>)}</div>
             </fieldset>
+            {appearance === "glass" && <WorkspaceBackgroundPicker userId={user.id} value={background} />}
             {user.role === "owner" && <fieldset><legend className="mb-2 font-semibold">Workspace view</legend>
               {(["owner", "employee"] as const).map(view => <label key={view} className="mr-5 inline-flex min-h-11 items-center gap-2">
                 <input type="radio" name="workspace-view" checked={view === (preview ? "employee" : "owner")} onChange={() => choose("view", view)} />
