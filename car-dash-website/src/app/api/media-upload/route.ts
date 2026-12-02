@@ -18,8 +18,15 @@ export async function POST(request: NextRequest) {
       request,
       onBeforeGenerateToken: async (pathname) => {
         const lower = pathname.toLowerCase();
+        if (/\.(jpe?g|png|webp)$/.test(lower)) {
+          return {
+            allowedContentTypes: ["image/jpeg", "image/png", "image/webp"],
+            maximumSizeInBytes: 25 * 1024 * 1024,
+            addRandomSuffix: true,
+          };
+        }
         if (!/\.(mp4|webm|mov|m4v|ogv|ogg)$/.test(lower)) {
-          throw new Error("Please upload a supported video file.");
+          throw new Error("Please upload a supported photo or video file.");
         }
         return {
           allowedContentTypes: [

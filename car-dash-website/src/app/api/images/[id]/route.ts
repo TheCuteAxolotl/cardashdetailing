@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { del } from "@vercel/blob";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { getMediaKind } from "@/lib/media";
@@ -70,11 +71,16 @@ export async function DELETE(
 
     const params = await context.params;
 
-    await prisma.galleryImage.delete({
+    const removed = await prisma.galleryImage.delete({
       where: {
         id: params.id,
       },
     });
+
+    // Photos stored in media storage are removed there too (best effort).
+    if (/^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\//.test(removed.url)) {
+      await del(removed.url).catch((error) => console.error("Could not remove stored file:", error));
+    }
 
     return NextResponse.json(
       { message: "Image deleted successfully" },
