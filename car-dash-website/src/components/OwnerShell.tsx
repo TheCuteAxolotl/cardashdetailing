@@ -79,7 +79,7 @@ const groups: Array<{ label: string; icon: IconName; items: NavItem[] }> = [
     items: [
       { href: "/owner/shop", label: "Merch shop", icon: "price", ownerOnly: true },
       { href: "/owner/gift-cards", label: "Gift cards", icon: "price", ownerOnly: true },
-      { href: "/owner/promotions", label: "Automatic Promotions", icon: "price", ownerOnly: true },
+      { href: "/owner/promotions", label: "Announcements & promotions", icon: "price", ownerOnly: true },
       { href: "/owner/promo-codes", label: "Promo Codes", icon: "price", permissions: ["pricing"] },
       { href: "/owner/website", label: "Content", icon: "web", permissions: ["website"] },
       { href: "/owner/gallery", label: "Photos & media", icon: "photo", permissions: ["gallery"] },

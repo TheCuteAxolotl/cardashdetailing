@@ -10,6 +10,8 @@ import SiteChrome from "@/components/SiteChrome";
 import StructuredData from "@/components/StructuredData";
 import { localBusinessSchema, SITE_URL } from "@/lib/seo";
 import { getSiteContent } from "@/lib/site-content";
+import { prisma } from "@/lib/prisma";
+import { parsePromotions, PROMOTIONS_KEY } from "@/lib/promotions";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,6 +54,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const siteContent = await getSiteContent();
+  // Announcement settings are read on the server so the bar renders with the
+  // page (no pop-in or layout shift). Falls back to defaults if unavailable.
+  const promotions = await prisma.siteContent.findUnique({ where: { key: PROMOTIONS_KEY } })
+    .then((row) => parsePromotions(row?.value)).catch(() => parsePromotions(null));
 
   return (
     <html
@@ -60,7 +66,7 @@ export default async function RootLayout({
     >
       <body className="editorial-theme flex min-h-screen flex-col bg-[#171411] text-[#F7F5F2]">
         <StructuredData data={localBusinessSchema} />
-        <SiteChrome footerBlurb={siteContent.footerBlurb} initialSiteContent={siteContent}>{children}</SiteChrome>
+        <SiteChrome footerBlurb={siteContent.footerBlurb} initialSiteContent={siteContent} initialPromotions={promotions}>{children}</SiteChrome>
       </body>
     </html>
   );

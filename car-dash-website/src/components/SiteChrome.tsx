@@ -10,6 +10,7 @@ import BrandIntro from "@/components/BrandIntro";
 import ScrollReveal from "@/components/ScrollReveal";
 import PublicBookingModal from "@/components/PublicBookingModal";
 import type { SiteContent } from "@/lib/site-defaults";
+import type { PromotionSettings } from "@/lib/promotions";
 
 const STAFF_INTERNAL_PREFIXES = [
   "/owner",
@@ -31,7 +32,7 @@ const QUIET_CUSTOMER_PREFIXES = [
   "/service-lookup",
 ];
 
-export default function SiteChrome({ children, footerBlurb, initialSiteContent }: { children: ReactNode; footerBlurb: string; initialSiteContent: SiteContent }) {
+export default function SiteChrome({ children, footerBlurb, initialSiteContent, initialPromotions }: { children: ReactNode; footerBlurb: string; initialSiteContent: SiteContent; initialPromotions?: PromotionSettings }) {
   const pathname = usePathname();
   const staffInternal = STAFF_INTERNAL_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const customerPortal = CUSTOMER_PORTAL_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -78,7 +79,7 @@ export default function SiteChrome({ children, footerBlurb, initialSiteContent }
     <>
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <BrandIntro />
-      <PromotionBanner />
+      <PromotionBanner initial={initialPromotions} />
       <SiteHeader />
       <ScrollReveal />
       <div id="main-content" tabIndex={-1} className="public-clean flex-1 outline-none">{children}</div>
