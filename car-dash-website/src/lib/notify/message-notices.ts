@@ -74,9 +74,10 @@ export type TeamMessageResult = NotifyResult & { summary: string };
 
 /**
  * Every message the owner or staff sends a customer from the dashboard goes through here:
- * - Email: always (no SMS consent needed) — the message, who sent it, the vehicle, and a
- *   secure button to read and reply on the website.
- * - Text: only when the customer has valid SMS consent (consent ledger; STOP always wins).
+ * - Text, when the customer has valid SMS consent (consent ledger; STOP always wins) —
+ *   and then no email, unless the text fails.
+ * - Otherwise email — the message, who sent it, the vehicle, and a secure button to read
+ *   and reply on the website.
  * One notice per chat message (dedupe key = message id), so double clicks, retries and
  * page refreshes never send twice. The message itself stays in the existing conversation.
  */
@@ -138,7 +139,14 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
   consent ||= await smsConsentStatus(phone, legacy);
   const smsBody = `Car Dash Detailing — ${sender}: ${text || `sent you ${shown}.`}`.slice(0, SMS_LIMIT - 80) + `\nView or reply: ${link}`;
   const greeting = firstName(customerName);
-  const result = await notifyCustomer({
+
+  // One channel per customer: opted-in customers get a text only; everyone else gets
+  // an email. If the text can't be sent, the email goes out instead so nobody is missed.
+  const allowed = (c: "sms" | "email") => !input.channels || input.channels.includes(c);
+  const primary: ("sms" | "email")[] = consent.eligible ? (allowed("sms") ? ["sms"] : []) : (allowed("email") ? ["email"] : []);
+  const texting = primary.includes("sms");
+  const mediaUrls = photoCount && texting ? await mmsPhotoUrls(input.photos || []).catch(() => []) : undefined;
+  const send = (channels: ("sms" | "email")[], alertOnFailure: boolean) => notifyCustomer({
     type: "team_message",
     key: `team_message:${input.kind}:${input.messageId}`,
     messageRef: `${input.kind}:${input.messageId}`,
@@ -148,10 +156,10 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
     bookingId, quoteId,
     actorId: input.actorId || null,
     manual: true,
-    alertOnFailure: true,
+    alertOnFailure,
     skipChatHistory: true,
-    channels: input.channels,
-    sms: { body: smsBody, includeOptOutLine: false, mediaUrls: photoCount && consent.eligible && (!input.channels || input.channels.includes("sms")) ? await mmsPhotoUrls(input.photos || []).catch(() => []) : undefined },
+    channels,
+    sms: { body: smsBody, includeOptOutLine: false, mediaUrls },
     email_: {
       subject: `New message from ${sender}`,
       content: {
@@ -176,6 +184,16 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
     },
   });
 
+  // Owner alerts wait for the email fallback when a text fails.
+  const result = await send(primary, !texting);
+  // No text was attempted: report the consent reason (no consent, STOP, no mobile number).
+  if (!consent.eligible && result.sms.status === "skipped") result.sms = { status: "skipped", reason: consent.reason };
+  if (texting && result.sms.status === "failed" && email) {
+    const fallback = await send(["email"], true);
+    result.email = fallback.email;
+    result.delivered = result.delivered || fallback.delivered;
+  }
+
   // Keep the chat in sync: a texted reply is marked as SMS with its Twilio id, so the
   // unified timeline shows it once (history imports skip known ids).
   if (result.sms.status === "sent" && result.sms.id) {
@@ -193,6 +211,8 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
 
 /** One-line result shown to the person who sent the message. */
 export function summarize(result: NotifyResult) {
+  if (result.sms.status === "sent" && result.email.reason === "not_requested") return "Text sent (customer opted in to texts, so no email).";
+  if (result.sms.status === "duplicate" && result.email.reason === "not_requested") return "Text already sent.";
   const email = result.email.status === "sent" ? "Email sent"
     : result.email.status === "duplicate" ? "Email already sent"
     : result.email.status === "failed" ? (result.email.reason === "temporary_failure" || result.email.reason === "not_configured" ? "Email pending — will retry automatically" : "Email failed")
@@ -200,6 +220,8 @@ export function summarize(result: NotifyResult) {
   const sms = result.sms.status === "sent" ? "text sent"
     : result.sms.status === "failed" ? "text failed"
     : result.sms.status === "duplicate" ? "text already sent"
+    : result.sms.status === "skipped" && result.sms.reason === "not_requested" && result.consent.eligible ? "text not sent"
+    : result.sms.reason === "not_requested" && !result.consent.eligible ? "no text (customer hasn't agreed to texts)"
     : result.sms.reason === "not_requested" ? "text not selected"
     : result.sms.reason === "opted_out" ? "no text (customer replied STOP)"
     : result.sms.reason === "invalid_phone" ? "no text (no mobile number)"

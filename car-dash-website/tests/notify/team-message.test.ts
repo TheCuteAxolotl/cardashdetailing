@@ -64,10 +64,11 @@ const row = async (ref: string, channel: string) => (await prisma.$queryRaw`SELE
     assert.match(r!.summary, /Email sent · no text/);
   });
 
-  await t("Booking WITH SMS consent → email AND text; chat message marked as SMS, not duplicated", async () => {
-    const b = booking(); await optIn(b.customerPhone); const mid = uid("m"); const u0 = chatUpserts.length;
+  await t("Booking WITH SMS consent → text only, NO email; chat message marked as SMS, not duplicated", async () => {
+    const b = booking(); await optIn(b.customerPhone); const mid = uid("m"); const u0 = chatUpserts.length; const m0 = mail.length;
     const r = await notifyTeamMessage({ kind: "booking", conversationId: b.id, messageId: mid, body: "Running 10 minutes late, sorry!", senderName: "Owner" });
-    assert.equal(r!.email.status, "sent"); assert.equal(r!.sms.status, "sent");
+    assert.equal(r!.sms.status, "sent"); assert.equal(r!.email.status, "skipped"); assert.equal(r!.email.reason, "not_requested"); assert.equal(mail.length, m0, "no email");
+    assert.match(r!.summary, /Text sent \(customer opted in to texts, so no email\)/);
     assert.match(smsCalls.at(-1)!.body, /Running 10 minutes late, sorry!/); assert.match(smsCalls.at(-1)!.body, /View or reply: https:\/\/cardashdetailing\.com\/booking-chat\//);
     assert.equal(chatUpserts.length, u0, "no second chat copy"); assert.equal(chatUpdates.at(-1).where.id, mid); assert.equal(chatUpdates.at(-1).data.channel, "sms");
   });
@@ -77,7 +78,11 @@ const row = async (ref: string, channel: string) => (await prisma.$queryRaw`SELE
     await notifyTeamMessage({ kind: "booking", conversationId: b.id, messageId: mid, body: "Hi" });
     const m0 = mail.length, s0 = smsCalls.length;
     const r = await notifyTeamMessage({ kind: "booking", conversationId: b.id, messageId: mid, body: "Hi" });
-    assert.equal(r!.email.status, "duplicate"); assert.equal(r!.sms.status, "duplicate"); assert.equal(mail.length, m0); assert.equal(smsCalls.length, s0);
+    assert.equal(r!.sms.status, "duplicate"); assert.equal(mail.length, m0); assert.equal(smsCalls.length, s0);
+    const c = booking(); const mid2 = uid("m");
+    await notifyTeamMessage({ kind: "booking", conversationId: c.id, messageId: mid2, body: "Hi" });
+    const r2 = await notifyTeamMessage({ kind: "booking", conversationId: c.id, messageId: mid2, body: "Hi" });
+    assert.equal(r2!.email.status, "duplicate"); assert.equal(mail.length, m0 + 1);
   });
 
   await t("Guest quote, customer chose no texts → email only, with private quote-chat link that verifies", async () => {
@@ -98,17 +103,20 @@ const row = async (ref: string, channel: string) => (await prisma.$queryRaw`SELE
     assert.equal(r!.sms.status, "skipped"); assert.equal(r!.sms.reason, "opted_out"); assert.equal(r!.email.status, "sent");
   });
 
-  await t("Quote with valid consent → text + email", async () => {
-    const q = quote(); quoteMsgs.push({ threadId: q.id, sender: "system", body: `SMS contact: ${q.guestPhone} · consent: Yes` });
+  await t("Quote with valid consent → text only, no email", async () => {
+    const q = quote(); quoteMsgs.push({ threadId: q.id, sender: "system", body: `SMS contact: ${q.guestPhone} · consent: Yes` }); const m0 = mail.length;
     const r = await notifyTeamMessage({ kind: "quote", conversationId: q.id, messageId: uid("m"), body: "Your quote is $180" });
-    assert.equal(r!.sms.status, "sent"); assert.equal(r!.email.status, "sent"); assert.equal(chatUpdates.at(-1).table, "quote");
+    assert.equal(r!.sms.status, "sent"); assert.equal(r!.email.reason, "not_requested"); assert.equal(mail.length, m0); assert.equal(chatUpdates.at(-1).table, "quote");
   });
 
-  await t("SMS-inbox reply already texted → email only (no second text)", async () => {
+  await t("SMS-inbox reply already texted: opted-in → no email; not opted in → email", async () => {
     const q = quote(); quoteMsgs.push({ threadId: q.id, sender: "system", body: `SMS contact: ${q.guestPhone} · consent: Yes` });
-    const s0 = smsCalls.length;
+    const s0 = smsCalls.length, m0 = mail.length;
     const r = await notifyTeamMessage({ kind: "quote", conversationId: q.id, messageId: uid("m"), body: "Texted reply", channels: ["email"] });
-    assert.equal(r!.sms.reason, "not_requested"); assert.equal(r!.email.status, "sent"); assert.equal(smsCalls.length, s0);
+    assert.equal(r!.email.reason, "not_requested"); assert.equal(smsCalls.length, s0); assert.equal(mail.length, m0);
+    const q2 = quote();
+    const r2 = await notifyTeamMessage({ kind: "quote", conversationId: q2.id, messageId: uid("m"), body: "Texted reply", channels: ["email"] });
+    assert.equal(r2!.email.status, "sent"); assert.equal(smsCalls.length, s0);
   });
 
   await t("Photo-only message → email explains photos are waiting in the conversation", async () => {
@@ -156,10 +164,11 @@ const row = async (ref: string, channel: string) => (await prisma.$queryRaw`SELE
     assert.ok(await isEmailSuppressed(b.customerEmail)); assert.equal(alerts.length, a0 + 1);
   });
 
-  await t("Text fails but email sent → owner hears about the text only once retries run out (not immediately)", async () => {
-    const b = booking(); await optIn(b.customerPhone); const a0 = alerts.length;
+  await t("Opted-in customer but the text fails → email sent instead, no owner alert", async () => {
+    const b = booking(); await optIn(b.customerPhone); const a0 = alerts.length, m0 = mail.length;
     smsMode.fail = true; const r = await notifyTeamMessage({ kind: "booking", conversationId: b.id, messageId: uid("m"), body: "sms fail" }); smsMode.fail = false;
-    assert.equal(r!.email.status, "sent"); assert.equal(r!.sms.status, "failed"); assert.equal(alerts.length, a0);
+    assert.equal(r!.sms.status, "failed"); assert.equal(r!.email.status, "sent"); assert.equal(mail.length, m0 + 1); assert.equal(alerts.length, a0);
+    assert.match(r!.summary, /Email sent · text failed/);
   });
 
   await t("Delivery report 'delivered' → status Delivered", async () => {

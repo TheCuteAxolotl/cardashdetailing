@@ -263,7 +263,7 @@ export default function BookingChatPage() {
               <textarea
                 value={reply}
                 onChange={(event) => setReply(event.target.value)}
-                placeholder={staff ? "Message customer (email, plus text if they opted in)…" : "Message Car Dash Detailing…"}
+                placeholder={staff ? "Message customer (texted if they opted in, otherwise emailed)…" : "Message Car Dash Detailing…"}
                 maxLength={3000}
                 className="min-h-12 flex-1 resize-none rounded-2xl border border-white/10 bg-[#07131B]/50 px-4 py-3 text-sm text-white outline-none focus:border-[#6EAEC6]/60"
               />

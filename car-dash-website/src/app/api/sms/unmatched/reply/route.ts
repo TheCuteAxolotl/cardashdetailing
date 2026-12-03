@@ -68,9 +68,9 @@ export async function POST(request: NextRequest) {
     if(linked){
       const stored=await prisma.quoteMessage.create({data:{threadId:linked.id,sender:"team",body:message||"Photo attachment",attachmentsJson:attachments.length?JSON.stringify(attachments):null,externalSid:sms.sid}});
       await prisma.quoteThread.update({where:{id:linked.id},data:{updatedAt:new Date()}});
-      // Already texted; also email the quote customer so the reply reaches them either way.
+      // Already texted. Customers without SMS consent (who texted us first) also get the email.
       const notice = await notifyTeamMessage({ kind: "quote", conversationId: linked.id, messageId: stored.id, body: stored.body, photos: attachments, senderName: auth?.name, actorId: auth?.id, channels: ["email"] }).catch((error) => { console.error("Quote email after SMS reply failed:", error); return null; });
-      return NextResponse.json({success:true,delivery:"sms",message:stored,summary:`Text sent · ${notice?.email.status === "sent" ? "email sent" : notice?.email.status === "failed" ? "email failed" : "no email on file"}.`});
+      return NextResponse.json({success:true,delivery:"sms",message:stored,summary:`Text sent · ${notice?.email.status === "sent" ? "email sent (customer hasn't opted in to texts)" : notice?.email.status === "failed" ? "email failed" : notice?.email.reason === "not_requested" ? "no email (customer opted in to texts)" : "no email on file"}.`});
     }
     const stored = await prisma.unmatchedSmsMessage.create({
       data: {
