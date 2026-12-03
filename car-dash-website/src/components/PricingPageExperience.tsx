@@ -30,6 +30,7 @@ export default function PricingPageExperience({ kind, initialConfig: config, med
             <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-black/38"><span className="h-px w-8 bg-black/20" />{pageLabels[kind]}</p>
             <h1 className="mt-5 max-w-4xl text-5xl font-semibold leading-[.9] tracking-[-.065em] sm:text-6xl lg:text-7xl">{config.title}</h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-black/50">{config.body}</p>
+            <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-black/70">{kind === "interior" ? "Specializing in deep carpet and upholstery shampooing, heavy stain extraction, pet hair removal and odor-focused cleaning. We tailor the treatment to your vehicle’s materials, condition and selected package." : kind === "exterior" ? "Premium, paint-safe hand washing and a protective wax finish included with every exterior detailing package, at no extra charge." : "Premium care inside and out, with deep interior cleaning available according to your selected package and a protective wax finish included with every exterior detail."}</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <a href="#pricing" className="rounded-full bg-[#111] px-5 py-3 text-sm font-semibold text-white">View pricing</a>
               <a href="/#book" className="rounded-full border border-black/12 bg-white px-5 py-3 text-sm font-semibold">Book now</a>
@@ -85,7 +86,7 @@ export default function PricingPageExperience({ kind, initialConfig: config, med
 
               <PackageMediaEvidence
                 packageMedia={mediaItems.filter((item) => item.category === `pricing-${kind === "packages" ? "car-packages" : kind}-pkg-${pkg.id}`)}
-                features={pkg.features}
+                features={kind === "interior" || pkg.features.some((feature) => /wax/i.test(feature)) ? pkg.features : [...pkg.features, "Protective wax finish included"]}
               />
             </article>
           ))}
