@@ -48,6 +48,8 @@ function firstName(name: string | null | undefined) {
 }
 
 function senderLabel(name: string | null | undefined) {
+  // Business or role names ("Car Dash Owner", "Admin") read badly as a first name.
+  if (/car\s*dash|detailing|owner|admin|staff|team|manager/i.test(String(name || ""))) return "Car Dash Detailing";
   const first = firstName(name);
   return first ? `${first} at Car Dash Detailing` : "Car Dash Detailing";
 }

@@ -71,11 +71,15 @@ export async function GET(request: NextRequest) {
     // 1) Team message, exactly as the dashboard sends it.
     const body = `This is a test reply from the Car Dash dashboard (${scenario === "sms" ? "SMS consent ON" : "no SMS consent"}). Ref ${stamp}.`;
     const message = await prisma.quoteMessage.create({ data: { threadId: thread.id, sender: "team", body } });
-    const notice = await notifyTeamMessage({ kind: "quote", conversationId: thread.id, messageId: message.id, body, senderName: "Car Dash Owner" });
+    // dry=1: owner chose not to receive a real test text — confirm the text WOULD be sent
+    // (consent eligible) but only hand the email to the provider.
+    const dry = p.get("dry") === "1";
+    report.dryRunText = dry;
+    const notice = await notifyTeamMessage({ kind: "quote", conversationId: thread.id, messageId: message.id, body, senderName: "Car Dash Owner", ...(dry ? { channels: ["email" as const] } : {}) });
     report.notify = { email: notice?.email, sms: notice?.sms, summary: notice?.summary };
 
     // 2) Same message again (double click / retry) must not send twice.
-    const again = await notifyTeamMessage({ kind: "quote", conversationId: thread.id, messageId: message.id, body, senderName: "Car Dash Owner" });
+    const again = await notifyTeamMessage({ kind: "quote", conversationId: thread.id, messageId: message.id, body, senderName: "Car Dash Owner", ...(dry ? { channels: ["email" as const] } : {}) });
     report.duplicateCheck = { email: again?.email.status, sms: again?.sms.status };
 
     // 3) Actual delivery: the email must land in the recipient's inbox.
