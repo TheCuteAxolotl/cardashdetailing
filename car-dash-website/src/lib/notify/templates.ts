@@ -8,11 +8,14 @@ export type EmailContent = {
   heading: string;
   greeting?: string;
   intro: string;
+  /** A message from the team, shown as a quoted block under the intro. */
+  quote?: string;
   rows?: EmailRow[];
   button?: { label: string; url: string };
   secondary?: { label: string; url: string };
   note?: string;
   reference?: string;
+  referenceLabel?: string;
   preferencesUrl?: string | null;
 };
 
@@ -61,9 +64,10 @@ export function renderEmail(content: EmailContent) {
       <h1 style="margin:0;font:700 24px/1.25 Arial,Helvetica,sans-serif;color:${ink};">${esc(content.heading)}</h1>
       ${content.greeting ? `<p style="margin:18px 0 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink};">${esc(content.greeting)}</p>` : ""}
       <p style="margin:${content.greeting ? "8px" : "16px"} 0 0;font:16px/1.6 Arial,Helvetica,sans-serif;color:#3a3732;">${esc(content.intro)}</p>
+      ${content.quote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;"><tr><td style="border-left:4px solid ${gold};background:#faf6ee;border-radius:0 10px 10px 0;padding:14px 18px;font:16px/1.6 Arial,Helvetica,sans-serif;color:${ink};">${esc(content.quote).replace(/\n/g, "<br>")}</td></tr></table>` : ""}
       ${rowsHtml}${button}${secondary}
       ${content.note ? `<p style="margin:22px 0 0;padding:14px 16px;background:#faf6ee;border-radius:10px;font:14px/1.55 Arial,Helvetica,sans-serif;color:#4a463f;">${esc(content.note)}</p>` : ""}
-      ${content.reference ? `<p style="margin:22px 0 0;font:13px Arial,Helvetica,sans-serif;color:${muted};">Booking reference: <strong style="color:${ink};">${esc(content.reference)}</strong></p>` : ""}
+      ${content.reference ? `<p style="margin:22px 0 0;font:13px Arial,Helvetica,sans-serif;color:${muted};">${esc(content.referenceLabel || "Booking reference")}: <strong style="color:${ink};">${esc(content.reference)}</strong></p>` : ""}
     </td></tr>
     <tr><td bgcolor="${charcoal}" style="background:${charcoal};border-radius:0 0 16px 16px;padding:22px 28px;font:13px/1.7 Arial,Helvetica,sans-serif;color:#cfc8bb;">
       <strong style="color:#ffffff;">${BUSINESS.name}</strong> · ${BUSINESS.area}<br>
@@ -79,11 +83,12 @@ export function renderEmail(content: EmailContent) {
     content.heading, "",
     ...(content.greeting ? [content.greeting] : []),
     content.intro, "",
+    ...(content.quote ? [content.quote.split("\n").map((l) => `> ${l}`).join("\n"), ""] : []),
     ...rows.map((row) => `${row.label}: ${row.value}`),
     ...(content.button ? ["", `${content.button.label}: ${content.button.url}`] : []),
     ...(content.secondary ? [`${content.secondary.label}: ${content.secondary.url}`] : []),
     ...(content.note ? ["", content.note] : []),
-    ...(content.reference ? ["", `Booking reference: ${content.reference}`] : []),
+    ...(content.reference ? ["", `${content.referenceLabel || "Booking reference"}: ${content.reference}`] : []),
     "", "—", `${BUSINESS.name} · ${BUSINESS.phone} · ${BUSINESS.email} · ${site}`,
     ...(content.preferencesUrl ? [`Text message preferences: ${content.preferencesUrl}`] : []),
   ].join("\n");

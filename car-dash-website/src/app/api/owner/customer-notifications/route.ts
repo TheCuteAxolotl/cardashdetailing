@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Row = {
-  id: string; type: string; channel: string; status: string; reason: string | null; recipient: string | null;
+  id: string; type: string; channel: string; status: string; reason: string | null; recipient: string | null; delivery: string | null; deliveryDetail: string | null;
   customerName: string | null; bookingId: string | null; quoteId: string | null; invoiceId: string | null;
   manual: boolean; attempts: number; subject: string | null; createdAt: Date; updatedAt: Date; sentAt: Date | null;
 };
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   const like = `%${q}%`;
 
   const rows = await prisma.$queryRaw<Row[]>`
-    SELECT "id","type","channel","status","reason","recipient","customerName","bookingId","quoteId","invoiceId","manual","attempts","subject","createdAt","updatedAt","sentAt"
+    SELECT "id","type","channel","status","reason","recipient","customerName","bookingId","quoteId","invoiceId","manual","attempts","subject","createdAt","updatedAt","sentAt","delivery","deliveryDetail"
     FROM "NotificationLog"
     WHERE "createdAt" BETWEEN ${from} AND ${to}
       AND (${type}::text = '' OR "type" = ${type})

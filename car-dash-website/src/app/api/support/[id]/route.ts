@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, isOwnerAccount, hasStaffPermission } from "@/lib/permissions";
 import { cleanText, hashSupportAccount } from "@/lib/support-security";
+import { messageDeliveries, notifyTeamMessage } from "@/lib/notify/message-notices";
 
 async function canAccess(request: NextRequest, id: string) {
   const auth = await getCurrentAccountFromRequest(request);
@@ -106,6 +107,10 @@ export async function GET(
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
   }
 
+  if (access.staff) {
+    const deliveries: Record<string, unknown> = await messageDeliveries(ticket.messages.filter((m) => m.sender === "team").map((m) => `support:${m.id}`)).catch(() => ({}));
+    return NextResponse.json({ ...ticket, messages: ticket.messages.map((m) => ({ ...m, delivery: deliveries[`support:${m.id}`] || null })) });
+  }
   return NextResponse.json(ticket);
 }
 
@@ -171,6 +176,15 @@ export async function POST(
       message: body,
       email: access.auth.email,
     });
+  }
+
+  if (access.staff) {
+    // Email the customer (text too if they agreed to texts), so replies aren't missed.
+    const notice = await notifyTeamMessage({
+      kind: "support", conversationId: id, messageId: created.id, body: created.body,
+      photos: attachments, senderName: access.auth.name, actorId: access.auth.id,
+    }).catch((error) => { console.error("Support reply notification failed:", error); return null; });
+    return NextResponse.json({ ...created, summary: notice?.summary || "Message saved.", ...(notice && (notice.email.status === "failed" || (notice.email.status === "skipped" && notice.sms.status !== "sent")) ? { warning: `Message saved. ${notice.summary}` } : {}) }, { status: 201 });
   }
 
   return NextResponse.json(created, { status: 201 });

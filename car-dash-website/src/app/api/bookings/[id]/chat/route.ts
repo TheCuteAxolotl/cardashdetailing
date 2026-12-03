@@ -1,5 +1,5 @@
 import { getClientIp } from "@/lib/support-security";
-import {messagePhotos,mmsPhotoUrls} from "@/lib/message-photos";
+import {messagePhotos} from "@/lib/message-photos";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
@@ -8,8 +8,7 @@ import {
   notifyBookingChatDiscord,
   verifyBookingChatKey,
 } from "@/lib/booking-chat";
-import { legacyBookingConsent, smsConsentStatus } from "@/lib/notify/consent";
-import { sendTransactionalSms } from "@/lib/twilio-sms";
+import { messageDeliveries, notifyTeamMessage } from "@/lib/notify/message-notices";
 
 async function getAccess(request: NextRequest, bookingId: string) {
   const booking = await prisma.booking.findUnique({
@@ -39,16 +38,16 @@ async function getAccess(request: NextRequest, bookingId: string) {
 
   const auth = await getCurrentAccountFromRequest(request);
   if (hasStaffPermission(auth, "bookings")) {
-    return { booking, viewer: "staff" as const, authRole: auth?.role || "staff" };
+    return { booking, viewer: "staff" as const, authRole: auth?.role || "staff", actor: { id: auth?.id || null, name: auth?.name || null } };
   }
 
   if (auth && booking.userId === auth.id) {
-    return { booking, viewer: "customer" as const, authRole: auth.role };
+    return { booking, viewer: "customer" as const, authRole: auth.role, actor: null };
   }
 
   const key = request.nextUrl.searchParams.get("key");
   if (verifyBookingChatKey(booking.id, booking.customerEmail, key)) {
-    return { booking, viewer: "customer" as const, authRole: "guest" };
+    return { booking, viewer: "customer" as const, authRole: "guest", actor: null };
   }
 
   return null;
@@ -81,6 +80,11 @@ export async function GET(
       include: { messages: { orderBy: { createdAt: "asc" } } },
     });
 
+    const messages = refreshed?.messages || [];
+    // Staff see how each of their messages reached the customer (email / text status).
+    const deliveries = allowed.viewer === "staff"
+      ? await messageDeliveries(messages.filter((m) => m.sender === "team").map((m) => `booking:${m.id}`)).catch(() => ({}))
+      : {};
     return NextResponse.json({
       booking: {
         id: allowed.booking.id,
@@ -99,7 +103,9 @@ export async function GET(
         status: allowed.booking.status,
         createdAt: allowed.booking.createdAt,
       },
-      messages: refreshed?.messages || [],
+      messages: allowed.viewer === "staff"
+        ? messages.map((m) => ({ ...m, delivery: (deliveries as Record<string, unknown>)[`booking:${m.id}`] || null }))
+        : messages,
       lastCustomerSeenAt: refreshed?.lastCustomerSeenAt || null,
       viewer: allowed.viewer,
       authRole: allowed.authRole,
@@ -170,44 +176,25 @@ export async function POST(
       return NextResponse.json({ success: true, delivery: "website" });
     }
 
-    // Staff replies are sent as real SMS messages when the booking has SMS consent.
-    // The same message stays in the booking conversation so the website and text thread
-    // remain synchronized.
-    const smsStatus = await smsConsentStatus(allowed.booking.customerPhone, legacyBookingConsent(allowed.booking));
-    if (smsStatus.eligible || smsStatus.reason === "number_released") {
-      if(smsStatus.reason === "number_released"){
-        return NextResponse.json({
-          success:true,delivery:"website",
-          warning:"Message saved in the website chat. The customer removed this phone number; update the booking before texting.",
-        });
-      }
-      const sms = await sendTransactionalSms({
-        to: allowed.booking.customerPhone,
-        body: `Car Dash Detailing: ${message}`,
-        includeOptOutLine: false,
-        mediaUrls:await mmsPhotoUrls(attachments),
-      });
-
-      if (sms.sent) {
-        await prisma.bookingMessage.update({
-          where: { id: storedMessage.id },
-          data: { channel: "sms", externalSid: sms.sid },
-        });
-
-        return NextResponse.json({ success: true, delivery: "sms" });
-      }
-
-      return NextResponse.json({
-        success: true,
-        delivery: "website",
-        warning: "Message was saved to the booking chat, but SMS delivery failed.",
-      });
-    }
-
+    // Staff replies: the message stays in this booking conversation, and the customer
+    // is notified by email (always) and by text (only with valid SMS consent).
+    const notice = await notifyTeamMessage({
+      kind: "booking",
+      conversationId: allowed.booking.id,
+      messageId: storedMessage.id,
+      body: storedMessage.body,
+      photos: attachments,
+      senderName: allowed.actor?.name,
+      actorId: allowed.actor?.id,
+    });
+    if (!notice) return NextResponse.json({ success: true, delivery: "website", warning: "Message saved, but the customer could not be notified." });
+    const problem = notice.email.status === "failed" || notice.sms.status === "failed" || (notice.email.status === "skipped" && notice.sms.status !== "sent");
     return NextResponse.json({
       success: true,
-      delivery: "website",
-      warning: "Message was saved to the booking chat. This customer did not opt in to SMS updates.",
+      delivery: notice.sms.status === "sent" ? "sms" : notice.email.status === "sent" ? "email" : "website",
+      email: notice.email.status, sms: notice.sms.status,
+      summary: notice.summary,
+      ...(problem ? { warning: `Message saved. ${notice.summary}` } : {}),
     });
   } catch (error) {
     console.error("Booking chat send failed:", error);

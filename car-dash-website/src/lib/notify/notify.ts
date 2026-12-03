@@ -14,7 +14,7 @@ export type NotificationType =
   | "booking_request_received" | "booking_confirmed" | "appointment_reminder"
   | "appointment_rescheduled" | "appointment_cancelled" | "detailer_on_the_way"
   | "service_delay" | "service_completed" | "invoice" | "payment_receipt"
-  | "recurring_reminder" | "plan_offer";
+  | "recurring_reminder" | "plan_offer" | "team_message";
 
 export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   quote_request_received: "Quote request confirmation",
@@ -31,10 +31,11 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   payment_receipt: "Payment receipt",
   recurring_reminder: "Recurring plan reminder",
   plan_offer: "Maintenance plan link",
+  team_message: "Message from Car Dash",
 };
 
 export type Channel = "sms" | "email";
-export type ChannelResult = { status: "sent" | "failed" | "skipped" | "duplicate"; reason?: string; id?: string };
+export type ChannelResult = { status: "sent" | "failed" | "skipped" | "duplicate"; reason?: string; id?: string; logId?: string };
 
 export type NotifyInput = {
   type: NotificationType;
@@ -59,6 +60,12 @@ export type NotifyInput = {
   stillValid?: () => Promise<boolean>;
   /** Allow a previously failed entry to be attempted again (owner retry). */
   retry?: boolean;
+  /** Links the log rows to a chat message, e.g. `booking:<messageId>` or `quote:<messageId>`. */
+  messageRef?: string | null;
+  /** The text is already in the conversation (chat replies), so don't add it again. */
+  skipChatHistory?: boolean;
+  /** Tell the owner when any channel fails, even if another channel got through. */
+  alertOnFailure?: boolean;
 };
 
 export type NotifyResult = { sms: ChannelResult; email: ChannelResult; delivered: boolean; consent: SmsConsentStatus };
@@ -85,22 +92,40 @@ export function reasonText(reason?: string | null) {
 
 type ClaimRow = { id: string; status: string; attempts: number };
 
+export type DeliveryState = "pending" | "sent" | "delivered" | "bounced" | "failed";
+export const MAX_ATTEMPTS = 3;
+
+/** Email delivery state shown to the owner (provider events only; never guessed). */
+async function setDelivery(id: string, state: DeliveryState, detail: string | null = null) {
+  await prisma.$executeRaw`
+    UPDATE "NotificationLog" SET "delivery"=${state}, "deliveryAt"=CURRENT_TIMESTAMP,
+      "deliveryDetail"=COALESCE(${detail},"deliveryDetail"), "updatedAt"=CURRENT_TIMESTAMP
+    WHERE "id"=${id}`;
+}
+
+/** Temporary problems are retried by the cron; anything else is final. */
+export function isTemporary(reason?: string | null) {
+  return reason === "temporary_failure" || reason === "not_configured" || reason === "twilio_error";
+}
+
 async function claim(dedupeKey: string, data: {
   type: string; channel: Channel; recipient: string | null; customerName: string; manual: boolean; actorId: string | null;
-  bookingId: string | null; quoteId: string | null; invoiceId: string | null; subject: string | null; payload: unknown;
+  bookingId: string | null; quoteId: string | null; invoiceId: string | null; subject: string | null; payload: unknown; messageRef?: string | null;
 }, retry: boolean): Promise<{ ok: true; id: string } | { ok: false; existing: ClaimRow | null }> {
   const id = randomUUID();
   const inserted = await prisma.$queryRaw<{ id: string }[]>`
-    INSERT INTO "NotificationLog" ("id","dedupeKey","type","channel","status","recipient","customerName","manual","actorId","bookingId","quoteId","invoiceId","subject","payload","attempts")
+    INSERT INTO "NotificationLog" ("id","dedupeKey","type","channel","status","recipient","customerName","manual","actorId","bookingId","quoteId","invoiceId","subject","payload","attempts","messageRef","delivery")
     VALUES (${id}, ${dedupeKey}, ${data.type}, ${data.channel}, 'sending', ${data.recipient}, ${data.customerName}, ${data.manual}, ${data.actorId},
-            ${data.bookingId}, ${data.quoteId}, ${data.invoiceId}, ${data.subject}, ${JSON.stringify(data.payload)}::jsonb, 1)
+            ${data.bookingId}, ${data.quoteId}, ${data.invoiceId}, ${data.subject}, ${JSON.stringify(data.payload)}::jsonb, 1,
+            ${data.messageRef || null}, CASE WHEN ${data.channel}::text='email' THEN 'pending' ELSE NULL END)
     ON CONFLICT ("dedupeKey") DO NOTHING RETURNING "id"`;
   if (inserted[0]) return { ok: true, id: inserted[0].id };
   // A skipped entry (e.g. no consent yet) may be attempted later; a failed one
   // only on an explicit retry. Sent or in-flight entries are never repeated.
   const reclaimed = await prisma.$queryRaw<{ id: string }[]>`
     UPDATE "NotificationLog" SET "status"='sending', "attempts"="attempts"+1, "updatedAt"=CURRENT_TIMESTAMP,
-      "recipient"=${data.recipient}, "payload"=${JSON.stringify(data.payload)}::jsonb, "manual"=${data.manual}, "actorId"=COALESCE(${data.actorId},"actorId")
+      "recipient"=${data.recipient}, "payload"=${JSON.stringify(data.payload)}::jsonb, "manual"=${data.manual}, "actorId"=COALESCE(${data.actorId},"actorId"),
+      "delivery"=CASE WHEN "channel"='email' THEN 'pending' ELSE "delivery" END
     WHERE "dedupeKey"=${dedupeKey} AND ("status"='skipped' OR (${retry}::boolean AND "status"='failed'))
     RETURNING "id"`;
   if (reclaimed[0]) return { ok: true, id: reclaimed[0].id };
@@ -147,6 +172,7 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
   const common = {
     type: input.type, customerName: input.customerName.slice(0, 120), manual: Boolean(input.manual), actorId: input.actorId || null,
     bookingId: input.bookingId || null, quoteId: input.quoteId || null, invoiceId: input.invoiceId || null,
+    messageRef: input.messageRef || null,
   };
   const result: NotifyResult = { sms: { status: "skipped" }, email: { status: "skipped" }, delivered: false, consent };
 
@@ -184,7 +210,7 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
       if (sent.sent && "sid" in sent && sent.sid) {
         await finish(got.id, "sent", null, sent.sid);
         result.sms = { status: "sent", id: sent.sid };
-        if (input.bookingId) {
+        if (input.bookingId && !input.skipChatHistory) {
           try {
             const conversation = await ensureBookingConversation(input.bookingId);
             await prisma.bookingMessage.upsert({
@@ -220,13 +246,16 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
     if (!got.ok) {
       result.email = { status: "duplicate", reason: got.existing?.status || "exists" };
     } else {
-      const sent = await sendTransactionalEmail({ to: email, subject: input.email_.subject, html: rendered.html, text: rendered.text });
+      const sent = await sendTransactionalEmail({ to: email, subject: input.email_.subject, html: rendered.html, text: rendered.text, logId: got.id });
       if (sent.sent) {
         await finish(got.id, "sent", null, sent.id);
-        result.email = { status: "sent", id: sent.id };
+        await setDelivery(got.id, "sent", "Accepted by Gmail");
+        result.email = { status: "sent", id: sent.id, logId: got.id };
       } else {
         await finish(got.id, sent.reason === "suppressed" || sent.reason === "invalid_email" ? "skipped" : "failed", sent.reason, null);
-        result.email = { status: "failed", reason: sent.reason };
+        // Temporary problems stay Pending until the automatic retry succeeds or gives up.
+        await setDelivery(got.id, isTemporary(sent.reason) ? "pending" : "failed", sent.detail || reasonText(sent.reason));
+        result.email = { status: "failed", reason: sent.reason, logId: got.id };
       }
     }
   }
@@ -234,7 +263,21 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
   result.delivered = result.sms.status === "sent" || result.email.status === "sent"
     || result.sms.status === "duplicate" || result.email.status === "duplicate";
   const attempted = [result.sms, result.email].some((r) => r.status !== "skipped" || (r.reason && !["no_message", "not_requested", "no_longer_valid"].includes(r.reason)));
-  if (!result.delivered && attempted && !input.manual) {
+  const hardFailures = ([["Text", result.sms], ["Email", result.email]] as const)
+    .filter(([, r]) => r.status === "failed" && !isTemporary(r.reason));
+  // One channel got through but another failed outright (e.g. email bounced at send, text rejected).
+  if (input.alertOnFailure && result.delivered && hardFailures.length) {
+    await alertOwner(
+      `⚠️ ${NOTIFICATION_LABELS[input.type]} to ${input.customerName || "a customer"} — ` +
+      hardFailures.map(([label, r]) => `${label} failed: ${reasonText(r.reason)}`).join(" · ") +
+      `\n${getPublicSiteUrl()}/owner/notifications`,
+    );
+  }
+  // A temporary failure is retried automatically; the owner hears about it only if the retries run out.
+  const retrying = [result.sms, result.email].some((r) => r.status === "failed" && isTemporary(r.reason));
+  // Automatic notices (reminders, "on the way") alert at once so the owner can call;
+  // dashboard messages wait for the automatic email retries before alerting.
+  if (!result.delivered && attempted && (input.manual ? input.alertOnFailure && !retrying : true)) {
     await alertOwner(
       `⚠️ Couldn't reach ${input.customerName || "a customer"} — ${NOTIFICATION_LABELS[input.type]}\n` +
       `Text: ${reasonText(result.sms.reason) || result.sms.status} · Email: ${reasonText(result.email.reason) || result.email.status}\n` +
@@ -244,35 +287,61 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
   return result;
 }
 
-/** Re-send failed notifications that hit a temporary problem (used by cron). */
+type RetryRow = { id: string; dedupeKey: string; channel: Channel; recipient: string | null; customerName: string | null; type: NotificationType;
+  payload: { subject?: string; html?: string; text?: string; body?: string; includeOptOutLine?: boolean; legacy?: { consent: boolean; at: string } | null } | null };
+
+/** Re-send failed notifications that hit a temporary problem (used by cron every 5 minutes).
+ * Up to MAX_ATTEMPTS tries in total, at least 5 minutes apart. When the last try fails the
+ * email is marked Failed and the owner is alerted. */
 export async function retryTemporaryFailures(limit = 10) {
   await ensureNotifySchema();
-  const rows = await prisma.$queryRaw<{ id: string; dedupeKey: string; channel: Channel; recipient: string | null; payload: { subject?: string; html?: string; text?: string; body?: string; includeOptOutLine?: boolean; legacy?: { consent: boolean; at: string } | null } | null }[]>`
-    SELECT "id","dedupeKey","channel","recipient","payload" FROM "NotificationLog"
-    WHERE "status"='failed' AND "reason" IN ('temporary_failure','not_configured','twilio_error') AND "attempts" < 3
-      AND "createdAt" > CURRENT_TIMESTAMP - INTERVAL '24 hours' AND "updatedAt" < CURRENT_TIMESTAMP - INTERVAL '10 minutes'
+  const rows = await prisma.$queryRaw<RetryRow[]>`
+    SELECT "id","dedupeKey","channel","recipient","payload","customerName","type" FROM "NotificationLog"
+    WHERE "status"='failed' AND "reason" IN ('temporary_failure','not_configured','twilio_error') AND "attempts" < ${MAX_ATTEMPTS}::int
+      AND "createdAt" > CURRENT_TIMESTAMP - INTERVAL '24 hours' AND "updatedAt" < CURRENT_TIMESTAMP - INTERVAL '5 minutes'
     ORDER BY "updatedAt" ASC LIMIT ${limit}::int`;
   let resent = 0;
   for (const row of rows) {
-    const reclaimed = await prisma.$queryRaw<{ id: string }[]>`
+    const reclaimed = await prisma.$queryRaw<{ id: string; attempts: number }[]>`
       UPDATE "NotificationLog" SET "status"='sending',"attempts"="attempts"+1,"updatedAt"=CURRENT_TIMESTAMP
-      WHERE "id"=${row.id} AND "status"='failed' RETURNING "id"`;
+      WHERE "id"=${row.id} AND "status"='failed' RETURNING "id","attempts"`;
     if (!reclaimed[0] || !row.recipient || !row.payload) continue;
+    const last = reclaimed[0].attempts >= MAX_ATTEMPTS;
+    let reason: string | null = null;
     if (row.channel === "email" && row.payload.html && row.payload.subject) {
-      const sent = await sendTransactionalEmail({ to: row.recipient, subject: row.payload.subject, html: row.payload.html, text: row.payload.text || "" });
+      const sent = await sendTransactionalEmail({ to: row.recipient, subject: row.payload.subject, html: row.payload.html, text: row.payload.text || "", logId: row.id });
       await finish(row.id, sent.sent ? "sent" : "failed", sent.sent ? null : sent.reason, sent.sent ? sent.id : null);
-      if (sent.sent) resent++;
+      if (sent.sent) { resent++; await setDelivery(row.id, "sent", `Accepted by Gmail on try ${reclaimed[0].attempts}`); continue; }
+      reason = sent.reason;
+      await setDelivery(row.id, !last && isTemporary(sent.reason) ? "pending" : "failed", sent.detail || reasonText(sent.reason));
     } else if (row.channel === "sms" && row.payload.body) {
       // Consent is checked again: a STOP received since the first try wins.
       const consent = await smsConsentStatus(row.recipient, row.payload.legacy || null);
       if (!consent.eligible) { await finish(row.id, "skipped", consent.reason, null); continue; }
       const sent = await sendCustomerSmsWithHistory({ to: row.recipient, body: row.payload.body, includeOptOutLine: row.payload.includeOptOutLine });
       const sid = sent.sent && "sid" in sent ? sent.sid || null : null;
-      await finish(row.id, sid ? "sent" : "failed", sid ? null : ("reason" in sent && sent.reason) || "twilio_error", sid);
-      if (sid) resent++;
+      reason = sid ? null : ("reason" in sent && sent.reason) || "twilio_error";
+      await finish(row.id, sid ? "sent" : "failed", reason, sid);
+      if (sid) { resent++; await recordSmsInChat(row.id, sid); continue; }
+    } else continue;
+    if (last || !isTemporary(reason)) {
+      await alertOwner(`⚠️ ${NOTIFICATION_LABELS[row.type] || "Customer notification"} to ${row.customerName || "a customer"} could not be delivered by ${row.channel === "sms" ? "text" : "email"} after ${reclaimed[0].attempts} tries (${reasonText(reason)}). Please contact them another way. ${getPublicSiteUrl()}/owner/notifications`);
     }
   }
   return { checked: rows.length, resent };
+}
+
+/** Team chat replies texted on a retry: link the SID to the chat message so the
+ * timeline shows it as a text (and history imports don't duplicate it). */
+async function recordSmsInChat(logId: string, sid: string) {
+  const rows = await prisma.$queryRaw<{ messageRef: string | null }[]>`SELECT "messageRef" FROM "NotificationLog" WHERE "id"=${logId}`;
+  const ref = rows[0]?.messageRef || "";
+  const [kind, messageId] = ref.split(":");
+  if (!messageId) return;
+  try {
+    if (kind === "booking") await prisma.bookingMessage.updateMany({ where: { id: messageId, externalSid: null }, data: { channel: "sms", externalSid: sid } });
+    if (kind === "quote") await prisma.quoteMessage.updateMany({ where: { id: messageId, externalSid: null }, data: { externalSid: sid } });
+  } catch (error) { console.error("Could not link retried text to chat message:", error); }
 }
 
 /**
@@ -297,8 +366,9 @@ export async function retryNotification(id: string, actorId: string | null) {
     WHERE "id"=${id} AND "status"='failed' RETURNING "id"`;
   if (!claimed[0]) return { ok: false as const, error: "Already being retried." };
   if (row.channel === "email" && row.payload.html && row.payload.subject) {
-    const sent = await sendTransactionalEmail({ to: row.recipient, subject: row.payload.subject, html: row.payload.html, text: row.payload.text || "" });
+    const sent = await sendTransactionalEmail({ to: row.recipient, subject: row.payload.subject, html: row.payload.html, text: row.payload.text || "", logId: id });
     await finish(id, sent.sent ? "sent" : "failed", sent.sent ? null : sent.reason, sent.sent ? sent.id : null);
+    await setDelivery(id, sent.sent ? "sent" : "failed", sent.sent ? "Accepted by Gmail (owner retry)" : sent.detail || reasonText(sent.reason));
     return sent.sent ? { ok: true as const } : { ok: false as const, error: reasonText(sent.reason) };
   }
   if (row.channel === "sms" && row.payload.body) {
@@ -306,6 +376,7 @@ export async function retryNotification(id: string, actorId: string | null) {
     const sid = sent.sent && "sid" in sent ? sent.sid || null : null;
     const reason = sid ? null : ("reason" in sent && sent.reason) || "twilio_error";
     await finish(id, sid ? "sent" : "failed", reason, sid);
+    if (sid) await recordSmsInChat(id, sid);
     return sid ? { ok: true as const } : { ok: false as const, error: reasonText(reason) };
   }
   await finish(id, "failed", "missing_payload", null);

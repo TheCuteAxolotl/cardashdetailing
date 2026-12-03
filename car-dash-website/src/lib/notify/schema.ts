@@ -77,6 +77,15 @@ export function ensureNotifySchema() {
       await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "NotificationLog_created_idx" ON "NotificationLog"("createdAt" DESC)`);
       await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "NotificationLog_booking_idx" ON "NotificationLog"("bookingId")`);
       await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "NotificationLog_recipient_idx" ON "NotificationLog"("recipient","createdAt" DESC)`);
+      // Email delivery as reported by the provider: pending → sent (Gmail accepted it)
+      // → delivered (recipient server confirmed, via delivery report) or bounced
+      // (Gmail's undeliverable notice). "failed" = rejected or retries used up.
+      await prisma.$executeRawUnsafe(`ALTER TABLE "NotificationLog" ADD COLUMN IF NOT EXISTS "delivery" TEXT`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "NotificationLog" ADD COLUMN IF NOT EXISTS "deliveryAt" TIMESTAMP(3)`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "NotificationLog" ADD COLUMN IF NOT EXISTS "deliveryDetail" TEXT`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "NotificationLog" ADD COLUMN IF NOT EXISTS "messageRef" TEXT`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "NotificationLog_messageRef_idx" ON "NotificationLog"("messageRef")`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "NotificationLog_delivery_idx" ON "NotificationLog"("channel","delivery","sentAt")`);
 
       // Addresses that permanently rejected mail are never emailed again
       // automatically, which protects the business Gmail's sending reputation.

@@ -15,7 +15,7 @@ export const SMS_DISCLOSURES: Record<string, string> = {
 export type ConsentAction = "opt_in" | "opt_out" | "not_selected";
 export type ConsentSource =
   | "website_quote_form" | "website_booking_form" | "preference_link"
-  | "sms_stop_keyword" | "sms_start_keyword" | "provider_unsubscribed" | "owner_recorded_opt_out";
+  | "sms_stop_keyword" | "sms_start_keyword" | "provider_unsubscribed" | "owner_recorded_opt_out" | "owner_e2e_test";
 
 export type SmsState = "opted_in" | "not_selected" | "opted_out" | "unknown";
 

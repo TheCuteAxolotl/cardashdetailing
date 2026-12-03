@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { normalizePhoneNumber, sendTransactionalSms } from "@/lib/twilio-sms";
+import { smsConsentStatus } from "@/lib/notify/consent";
+import { notifyTeamMessage } from "@/lib/notify/message-notices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +37,19 @@ export async function POST(request: NextRequest) {
       select: { toPhone: true },
     });
 
+    // Texting needs valid SMS consent, or the customer texting us first (a reply in a
+    // conversation they started). STOP always wins (also enforced in twilio-sms).
+    const consent = await smsConsentStatus(phone, null);
+    const customerTextedUs = Boolean(latestInbound) || Boolean(await prisma.quoteMessage.findFirst({
+      where: { sender: "customer", externalSid: { not: null }, thread: { guestPhone: phone } }, select: { id: true },
+    }));
+    if (consent.reason === "opted_out") {
+      return NextResponse.json({ error: "This customer replied STOP and can't be texted. Email them from their booking or quote instead." }, { status: 409 });
+    }
+    if (!consent.eligible && !customerTextedUs) {
+      return NextResponse.json({ error: "This number hasn't agreed to texts and hasn't texted us. Message them from their booking or quote so they get an email instead." }, { status: 409 });
+    }
+
     const sms = await sendTransactionalSms({
       to: phone,
       body: `Car Dash Detailing: ${message}`,
@@ -53,7 +68,9 @@ export async function POST(request: NextRequest) {
     if(linked){
       const stored=await prisma.quoteMessage.create({data:{threadId:linked.id,sender:"team",body:message||"Photo attachment",attachmentsJson:attachments.length?JSON.stringify(attachments):null,externalSid:sms.sid}});
       await prisma.quoteThread.update({where:{id:linked.id},data:{updatedAt:new Date()}});
-      return NextResponse.json({success:true,delivery:"sms",message:stored});
+      // Already texted; also email the quote customer so the reply reaches them either way.
+      const notice = await notifyTeamMessage({ kind: "quote", conversationId: linked.id, messageId: stored.id, body: stored.body, photos: attachments, senderName: auth?.name, actorId: auth?.id, channels: ["email"] }).catch((error) => { console.error("Quote email after SMS reply failed:", error); return null; });
+      return NextResponse.json({success:true,delivery:"sms",message:stored,summary:`Text sent · ${notice?.email.status === "sent" ? "email sent" : notice?.email.status === "failed" ? "email failed" : "no email on file"}.`});
     }
     const stored = await prisma.unmatchedSmsMessage.create({
       data: {

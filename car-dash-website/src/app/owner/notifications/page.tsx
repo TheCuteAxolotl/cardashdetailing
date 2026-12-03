@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PreferenceBadge, type ChannelInfo } from "@/components/NotificationChannelPicker";
 
 type Row = {
-  id: string; type: string; typeLabel: string; channel: "sms" | "email"; status: string; reason: string | null; reasonText: string;
+  id: string; type: string; typeLabel: string; channel: "sms" | "email"; status: string; reason: string | null; reasonText: string; delivery?: string | null; deliveryDetail?: string | null;
   recipient: string | null; customerName: string | null; bookingId: string | null; manual: boolean; attempts: number;
   createdAt: string; sentAt: string | null; updatedAt: string;
 };
@@ -95,7 +95,7 @@ export default function OwnerNotificationsPage() {
 
         {data && (
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Last 30 days">
-            {([["Delivered", data.counts.sent, "text-emerald-200"], ["Failed", data.counts.failed, "text-red-200"], ["Pending", data.counts.pending, "text-amber-200"], ["Not sent (no consent/contact)", data.counts.skipped, "text-white/70"]] as const).map(([label, n, tone]) => (
+            {([["Sent", data.counts.sent, "text-emerald-200"], ["Failed", data.counts.failed, "text-red-200"], ["Pending", data.counts.pending, "text-amber-200"], ["Not sent (no consent/contact)", data.counts.skipped, "text-white/70"]] as const).map(([label, n, tone]) => (
               <div key={label} className="rounded-2xl border border-white/12 bg-[#1b1b1a] p-4">
                 <p className="text-xs text-white/55">{label} · 30 days</p>
                 <p className={`mt-1 text-2xl font-semibold ${tone}`}>{n}</p>
@@ -176,7 +176,7 @@ export default function OwnerNotificationsPage() {
               <option value="">Text & email</option><option value="sms">Text</option><option value="email">Email</option>
             </select>
             <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} aria-label="Status" className={field}>
-              <option value="">Any status</option><option value="attention">Needs attention</option><option value="sent">Delivered</option><option value="failed">Failed</option><option value="sending">Pending</option><option value="skipped">Not sent</option>
+              <option value="">Any status</option><option value="attention">Needs attention</option><option value="sent">Sent</option><option value="failed">Failed</option><option value="sending">Pending</option><option value="skipped">Not sent</option>
             </select>
             <div className="flex gap-2">
               <input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} aria-label="From" className={`${field} min-w-0 flex-1`} />
@@ -188,7 +188,14 @@ export default function OwnerNotificationsPage() {
             {data && !data.rows.length && <li className="py-8 text-center text-sm text-white/50">Nothing matches these filters.</li>}
             {data?.rows.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[r.status] || ""}`}>{r.status === "sending" ? "pending" : r.status === "skipped" ? "not sent" : r.status}</span>
+                {(() => {
+                  // Emails show the provider-reported state; texts show the send result.
+                  const label = r.channel === "email" && r.delivery ? r.delivery
+                    : r.status === "sending" ? "pending" : r.status === "skipped" ? "not sent" : r.status;
+                  const tones: Record<string, string> = { delivered: STATUS_STYLE.sent, sent: "bg-sky-400/15 text-sky-200", pending: STATUS_STYLE.sending, bounced: STATUS_STYLE.failed, failed: STATUS_STYLE.failed };
+                  const tone = tones[label] || STATUS_STYLE[r.status] || "";
+                  return <span title={r.deliveryDetail || ""} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${tone}`}>{label}</span>;
+                })()}
                 <span className="min-w-0 flex-1">
                   <button type="button" onClick={() => r.recipient && void openContact(r.recipient)} className="font-semibold text-white hover:text-[#d6b779]">{r.customerName || r.recipient || "Customer"}</button>
                   <span className="text-white/60"> · {r.typeLabel} · {r.channel === "sms" ? "Text" : "Email"}{r.manual ? " · sent by staff" : ""}</span>

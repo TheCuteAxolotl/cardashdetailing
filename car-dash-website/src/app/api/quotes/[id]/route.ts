@@ -1,7 +1,5 @@
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
 import { updateQuoteState } from "@/lib/quote-state";
 import { getClientIp } from "@/lib/support-security";
-import {mmsPhotoUrls} from "@/lib/message-photos";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -10,15 +8,17 @@ import {
   hasStaffPermission,
 } from "@/lib/permissions";
 import { notifyQuoteDiscord } from "@/lib/discord-quotes";
-import { getQuoteContact } from "@/lib/quote-sms";
 import { notifyCustomer } from "@/lib/notify/notify";
-import { getPublicSiteUrl, isRecentlyActive } from "@/lib/twilio-sms";
+import { getQuoteContact } from "@/lib/quote-sms";
+import { getPublicSiteUrl } from "@/lib/twilio-sms";
+import { getQuoteChatUrl, messageDeliveries, notifyTeamMessage, verifyQuoteChatKey } from "@/lib/notify/message-notices";
 import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
 
-async function access(request: NextRequest, id: string) {
+async function access(request: NextRequest, id: string, allowKey = false) {
   await ensureGuestQuoteSupport();
   const auth = await getCurrentAccountFromRequest(request);
-  if (!auth) return null;
+  const key = allowKey ? request.nextUrl.searchParams.get("key") : null;
+  if (!auth && !key) return null;
 
   const thread = await prisma.quoteThread.findUnique({
     where: { id },
@@ -37,10 +37,16 @@ async function access(request: NextRequest, id: string) {
   });
 
   if (!thread) return null;
-  const staff = hasStaffPermission(auth, "quoteChats");
-  if (!staff && thread.userId !== auth.id) return null;
+  const staff = Boolean(auth) && hasStaffPermission(auth, "quoteChats");
+  if (staff || (auth && thread.userId === auth.id)) return { auth, thread, staff, guest: false };
 
-  return { auth, thread, staff };
+  // Private link from the customer's email: works without an account or SMS consent.
+  if (key) {
+    const owner = thread.userId ? await prisma.user.findUnique({ where: { id: thread.userId }, select: { email: true } }) : null;
+    const email = owner?.email || thread.guestEmail;
+    if (verifyQuoteChatKey(thread.id, email, key)) return { auth: null, thread, staff: false, guest: true };
+  }
+  return null;
 }
 
 export async function GET(
@@ -48,7 +54,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const allowed = await access(request, id);
+  const allowed = await access(request, id, true);
   if (!allowed) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   if (!allowed.staff) {
@@ -68,6 +74,17 @@ export async function GET(
     },
   });
 
+  if (!thread) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (allowed.guest) {
+    // Guests see the conversation, not account details.
+    const { user: _user, guestEmail: _e, guestPhone: _p, guestVisitorHash: _h, ...rest } = thread as typeof thread & { guestVisitorHash?: string | null };
+    void _user; void _e; void _p; void _h;
+    return NextResponse.json({ ...rest, messages: thread.messages.filter((m) => m.sender !== "system" || !/^SMS contact:/i.test(m.body)), viewer: "guest" });
+  }
+  if (allowed.staff) {
+    const deliveries = await messageDeliveries(thread.messages.filter((m) => m.sender === "team").map((m) => `quote:${m.id}`)).catch(() => ({} as Record<string, unknown>));
+    return NextResponse.json({ ...thread, messages: thread.messages.map((m) => ({ ...m, delivery: (deliveries as Record<string, unknown>)[`quote:${m.id}`] || null })) });
+  }
   return NextResponse.json(thread);
 }
 
@@ -76,7 +93,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const allowed = await access(request, id);
+  const allowed = await access(request, id, true);
   if (!allowed) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   if (allowed.thread.status === "closed") {
@@ -100,7 +117,7 @@ export async function POST(
     return NextResponse.json({ error: "Message required" }, { status: 400 });
   }
 
-  await prisma.quoteMessage.create({
+  const stored = await prisma.quoteMessage.create({
     data: {
       threadId: id,
       sender: allowed.staff ? "team" : "customer",
@@ -152,20 +169,22 @@ export async function POST(
     }
   }
 
-  // Notify opted-in customers by SMS only when staff replies and the customer is not actively in chat.
-  if (allowed.staff && !isRecentlyActive(allowed.thread.lastCustomerSeenAt)) {
-    const contact = await getQuoteContact(id);
-    const sms = { phone: contact?.consent.eligible ? contact.consent.phone : null };
-    if (sms.phone) {
-      const guestThread = !allowed.thread.userId;
-      await sendCustomerSmsWithHistory({
-        to: sms.phone,
-        mediaUrls:await mmsPhotoUrls(attachments as string[]),
-        body: guestThread
-          ? `Car Dash Detailing: ${message || "We replied to your exact-quote request."} Reply to this text if you have a question.`.slice(0, 1450)
-          : `Car Dash Detailing: We replied to your quote chat. View your private conversation: ${getPublicSiteUrl()}/quote?thread=${encodeURIComponent(id)}`,
-      });
+  // Staff replies: email always, text only with valid SMS consent. One notice per message.
+  if (allowed.staff) {
+    const notice = await notifyTeamMessage({
+      kind: "quote",
+      conversationId: id,
+      messageId: stored.id,
+      body: stored.body,
+      photos: attachments as string[],
+      senderName: allowed.auth?.name,
+      actorId: allowed.auth?.id,
+    });
+    if (notice) {
+      const problem = notice.email.status === "failed" || notice.sms.status === "failed" || (notice.email.status === "skipped" && notice.sms.status !== "sent");
+      return NextResponse.json({ success: true, email: notice.email.status, sms: notice.sms.status, summary: notice.summary, ...(problem ? { warning: `Message saved. ${notice.summary}` } : {}) });
     }
+    return NextResponse.json({ success: true, warning: "Message saved, but the customer could not be notified." });
   }
 
   return NextResponse.json({ success: true });
@@ -248,7 +267,7 @@ export async function PUT(
           type: "quote_sent",
           key: `quote_sent:${id}:${quotedPrice.toFixed(2)}:${new Date(updated.updatedAt).getTime()}`,
           customerName: contact.name, phone: contact.phone, email: contact.email, consent: contact.consent,
-          quoteId: id, actorId: allowed.staff ? allowed.auth.id : null,
+          quoteId: id, actorId: allowed.staff ? allowed.auth?.id ?? null : null,
           sms: {
             body: guestThread
               ? `Car Dash Detailing: Your exact quote is $${quotedPrice.toFixed(2)}${notes ? ` — ${notes}` : ""}. Reply to this text to book or ask a question. Want to track it online? ${link}`.slice(0, 1450)
@@ -267,6 +286,7 @@ export async function PUT(
                 { label: "Notes", value: notes },
               ],
               button: { label: guestThread ? "Review and book" : "Review or accept", url: link },
+              ...(contact.email ? { secondary: { label: "Questions? Message us about this quote", url: getQuoteChatUrl(id, contact.email) } } : {}),
               note: "Questions or want to change something? Just reply to this email.",
               reference: id.slice(-8).toUpperCase(),
             },

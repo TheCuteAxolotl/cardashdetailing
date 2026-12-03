@@ -77,13 +77,16 @@ export default function OwnerSupportPage() {
     event.preventDefault();
     if (!selected || !reply.trim()) return;
 
-    await fetch(`/api/support/${selected.id}`, {
+    const response = await fetch(`/api/support/${selected.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: reply }),
     });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { setMessage(data.error || "Could not send reply."); return; }
 
     setReply("");
+    setMessage(data.warning || data.summary || "");
     await load();
   };
 

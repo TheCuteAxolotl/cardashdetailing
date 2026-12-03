@@ -35,7 +35,7 @@ type Ticket = {
 
 export default function SupportWidget() {
   const pathname = usePathname();
-  const hideLauncher = pathname === "/login" || pathname === "/register" || pathname === "/contact" || pathname === "/estimate" || pathname === "/quote" || pathname.startsWith("/booking-chat") || pathname.startsWith("/owner") || pathname.startsWith("/admin") || pathname.startsWith("/staff-guide");
+  const hideLauncher = pathname === "/login" || pathname === "/register" || pathname === "/contact" || pathname === "/estimate" || pathname === "/quote" || pathname.startsWith("/booking-chat") || pathname.startsWith("/quote-chat") || pathname.startsWith("/owner") || pathname.startsWith("/admin") || pathname.startsWith("/staff-guide");
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -135,6 +135,12 @@ export default function SupportWidget() {
     };
 
     window.addEventListener("open-support", openSupport);
+    // Link from a "new message" email: open the widget on that support chat.
+    const linked = new URLSearchParams(window.location.search).get("support");
+    if (linked && /^[a-z0-9]{10,40}$/i.test(linked)) {
+      setSelectedId(linked);
+      setOpen(true);
+    }
 
     return () => {
       window.removeEventListener("open-support", openSupport);

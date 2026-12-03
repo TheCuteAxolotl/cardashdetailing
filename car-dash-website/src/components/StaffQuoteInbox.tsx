@@ -1,4 +1,5 @@
 "use client";
+import MessageDeliveryStatus from "@/components/MessageDeliveryStatus";
 import DeleteMessageButton from "@/components/DeleteMessageButton";
 import BusinessCallButton from "@/components/BusinessCallButton";
 import { DELETED_MESSAGE } from "@/lib/deleted-message";
@@ -112,6 +113,7 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
     }
 
     setReply("");
+    setMsg(data.warning || data.summary || "");
     await load();
   };
 
@@ -251,6 +253,7 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
                           <p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p>
                           {canDelete && message.body !== DELETED_MESSAGE && <DeleteMessageButton kind="quote" id={message.id} onDeleted={() => void load()} />}
                           {message.sender === "customer" && <SmsAttachments sid={message.externalSid} body={message.body} />}
+                          {message.sender === "team" && <div className="[&_span]:border-[#0B1822]/40 [&_span]:!text-[#0B1822]"><MessageDeliveryStatus delivery={(message as { delivery?: Parameters<typeof MessageDeliveryStatus>[0]["delivery"] }).delivery} /></div>}
                           {message.attachmentsJson && (
                             <MessagePhotoGallery photos={JSON.parse(message.attachmentsJson) as string[]}
                               className="mt-3 grid grid-cols-2 gap-2" thumbnailClassName="max-h-56 w-full rounded-xl object-cover" altPrefix="Customer quote photo" />

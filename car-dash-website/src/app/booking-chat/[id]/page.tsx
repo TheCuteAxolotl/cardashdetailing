@@ -6,6 +6,7 @@ import MessageBookingForm from "@/components/MessageBookingForm";
 
 import SmsAttachments from "@/components/SmsAttachments";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
+import MessageDeliveryStatus from "@/components/MessageDeliveryStatus";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -36,6 +37,7 @@ type BookingMessage = {
   channel?: string;
   externalSid?: string | null;
   createdAt: string;
+  delivery?: Parameters<typeof MessageDeliveryStatus>[0]["delivery"];
 };
 
 type ChatData = {
@@ -121,8 +123,8 @@ export default function BookingChatPage() {
       setReply("");
       if (payload.warning) {
         setNotice(payload.warning);
-      } else if (data?.viewer === "staff" && payload.delivery === "sms") {
-        setNotice("Text message sent to the customer.");
+      } else if (data?.viewer === "staff" && payload.summary) {
+        setNotice(payload.summary);
       } else {
         setNotice("Message sent.");
       }
@@ -231,6 +233,7 @@ export default function BookingChatPage() {
                       {authRole === "owner" && message.body !== DELETED_MESSAGE && <DeleteMessageButton kind="booking" id={message.id} onDeleted={() => void load(true)} />}{message.attachmentsJson&&<MessagePhotoGallery photos={JSON.parse(message.attachmentsJson) as string[]} className="mt-2 flex flex-wrap gap-2" thumbnailClassName="max-h-56 max-w-full rounded-lg object-contain" altPrefix="Booking chat photo" />}
                       {staff && message.sender === "customer" && <SmsAttachments sid={message.externalSid} body={message.body} />}
                       {staff && message.sender === "customer" && <MessageBookingForm source={{type:"booking-message",id:message.id}} />}
+                      {staff && message.sender === "team" && <div className="text-[#0B1822] [&_span]:border-[#0B1822]/40 [&_span]:!text-[#0B1822]"><MessageDeliveryStatus delivery={message.delivery} /></div>}
                       <div className="mt-2 flex items-center gap-2 text-[10px] opacity-45">
                         <span>{new Date(message.createdAt).toLocaleString()}</span>
                         {message.channel === "sms" && (
@@ -260,7 +263,7 @@ export default function BookingChatPage() {
               <textarea
                 value={reply}
                 onChange={(event) => setReply(event.target.value)}
-                placeholder={staff ? "Text customer…" : "Message Car Dash Detailing…"}
+                placeholder={staff ? "Message customer (email, plus text if they opted in)…" : "Message Car Dash Detailing…"}
                 maxLength={3000}
                 className="min-h-12 flex-1 resize-none rounded-2xl border border-white/10 bg-[#07131B]/50 px-4 py-3 text-sm text-white outline-none focus:border-[#6EAEC6]/60"
               />

@@ -53,12 +53,13 @@ export default function AdminSupportPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: reply }),
     });
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
       setMessage(data.error || "Could not send reply.");
       return;
     }
     setReply("");
+    setMessage(data.warning || data.summary || "");
     await load();
   };
 

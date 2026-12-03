@@ -3,6 +3,7 @@ function lit(v: unknown): string {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (Array.isArray(v)) return `ARRAY[${v.map(lit).join(",")}]::text[]`;
   if (v instanceof Date) return `'${v.toISOString()}'::timestamptz AT TIME ZONE 'UTC'`;
   return `'${String(v).replace(/'/g, "''")}'`;
 }

@@ -7,9 +7,10 @@ import DeleteMessageButton from "@/components/DeleteMessageButton";
 import MessageBookingForm from "@/components/MessageBookingForm";
 import BusinessCallButton from "@/components/BusinessCallButton";
 import { DELETED_MESSAGE } from "@/lib/deleted-message";
+import MessageDeliveryStatus from "@/components/MessageDeliveryStatus";
 
 type Conversation = { kind: "quote" | "booking" | "sms"; id: string; name: string; phone: string; subject: string; status: string; body: string; updatedAt: string };
-type Message = { id: string; originalId?: string; source?: "sms" | "booking" | "quote"; sourceId?: string; context?: string; sender: string; body: string; attachmentsJson?: string | null; externalSid?: string | null; createdAt: string };
+type Message = { id: string; originalId?: string; source?: "sms" | "booking" | "quote"; sourceId?: string; context?: string; sender: string; body: string; attachmentsJson?: string | null; externalSid?: string | null; createdAt: string; delivery?: Parameters<typeof MessageDeliveryStatus>[0]["delivery"] };
 type Inbox = { conversations: Conversation[]; owner: boolean; canSms: boolean; canBook: boolean; canCall: boolean };
 const field = "min-w-0 max-w-full text-base w-full rounded-xl border border-white/20 bg-[#202020] px-4 py-3 text-[#f4efe5]";
 const button = "rounded-xl border border-[#d6b779]/50 px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -59,7 +60,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
       const response = await fetch(sendUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: draft, ...(kind === "sms" ? { phone: id } : {}) }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not send message.");
-      followLatest.current = true; setDraft(""); setNotice(data.warning || "Message sent."); refresh();
+      followLatest.current = true; setDraft(""); setNotice(data.warning || data.summary || "Message sent."); refresh();
     } catch (error) { setError(error instanceof Error ? error.message : "Could not send message."); }
     finally { setBusy(false); }
   }
@@ -92,6 +93,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
         return <article key={message.id} className={`max-w-[95%] break-words rounded-2xl p-4 sm:max-w-[85%] ${message.sender === "team" ? "ml-auto border border-[#d6b779]/50 bg-[#29251d]" : "border border-white/10 bg-[#242424]"}`}>
           <p className={`whitespace-pre-wrap text-sm leading-6 ${deleted ? "italic text-white/50" : ""}`}>{message.body}</p>
           {!deleted && <><SmsAttachments sid={message.externalSid} body={message.body} /><MessagePhotoGallery photos={photos} className="mt-3 flex flex-wrap gap-2" thumbnailClassName="max-h-72 max-w-full rounded-lg object-contain" altPrefix="Customer vehicle photo" /></>}
+          {message.sender === "team" && <MessageDeliveryStatus delivery={message.delivery} />}
           <p className="mt-2 text-xs text-white/50">{message.sender === "team" ? "Car Dash" : conversation.name} · {new Date(message.createdAt).toLocaleString()}{message.context && kind === "sms" ? ` · ${message.context}` : ""}</p>
           {owner && !deleted && <DeleteMessageButton kind={message.source || kind} id={message.originalId || message.id} onDeleted={refresh} />}
         </article>;
