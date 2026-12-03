@@ -10,7 +10,8 @@ import {
   hasStaffPermission,
 } from "@/lib/permissions";
 import { notifyQuoteDiscord } from "@/lib/discord-quotes";
-import { getQuoteSmsContact } from "@/lib/quote-sms";
+import { getQuoteContact } from "@/lib/quote-sms";
+import { notifyCustomer } from "@/lib/notify/notify";
 import { getPublicSiteUrl, isRecentlyActive } from "@/lib/twilio-sms";
 import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
 
@@ -153,8 +154,9 @@ export async function POST(
 
   // Notify opted-in customers by SMS only when staff replies and the customer is not actively in chat.
   if (allowed.staff && !isRecentlyActive(allowed.thread.lastCustomerSeenAt)) {
-    const sms = await getQuoteSmsContact(id);
-    if (sms.consent && sms.phone) {
+    const contact = await getQuoteContact(id);
+    const sms = { phone: contact?.consent.eligible ? contact.consent.phone : null };
+    if (sms.phone) {
       const guestThread = !allowed.thread.userId;
       await sendCustomerSmsWithHistory({
         to: sms.phone,
@@ -231,19 +233,47 @@ export async function PUT(
       });
     if (!updated) return NextResponse.json({ error: "This quote changed. Refresh before trying again." }, { status: 409 });
 
-    if (!isRecentlyActive(allowed.thread.lastCustomerSeenAt)) {
-      const sms = await getQuoteSmsContact(id);
-      if (sms.consent && sms.phone) {
+    // The final quote always goes out: by text when the customer opted in,
+    // and by email either way (a quote is a transactional notice).
+    try {
+      const contact = await getQuoteContact(id);
+      if (contact) {
         const guestThread = !allowed.thread.userId;
         const guestEmail = allowed.thread.guestEmail || "";
-        await sendCustomerSmsWithHistory({
-          to: sms.phone,
-          body: guestThread
-            ? `Car Dash Detailing: Your exact quote is $${quotedPrice.toFixed(2)}${String(body.quoteNotes || "").trim() ? ` — ${String(body.quoteNotes).trim()}` : ""}. Reply to this text to book or ask a question. Want to track it online? ${getPublicSiteUrl()}/register?claimQuoteId=${encodeURIComponent(id)}&email=${encodeURIComponent(guestEmail)}`.slice(0, 1450)
-            : `Car Dash Detailing: Your final quote is $${quotedPrice.toFixed(2)}. Review or accept it here: ${getPublicSiteUrl()}/quote?thread=${encodeURIComponent(id)}`,
+        const notes = String(body.quoteNotes || "").trim();
+        const link = guestThread
+          ? `${getPublicSiteUrl()}/register?claimQuoteId=${encodeURIComponent(id)}&email=${encodeURIComponent(guestEmail)}`
+          : `${getPublicSiteUrl()}/quote?thread=${encodeURIComponent(id)}`;
+        await notifyCustomer({
+          type: "quote_sent",
+          key: `quote_sent:${id}:${quotedPrice.toFixed(2)}:${new Date(updated.updatedAt).getTime()}`,
+          customerName: contact.name, phone: contact.phone, email: contact.email, consent: contact.consent,
+          quoteId: id, actorId: allowed.staff ? allowed.auth.id : null,
+          sms: {
+            body: guestThread
+              ? `Car Dash Detailing: Your exact quote is $${quotedPrice.toFixed(2)}${notes ? ` — ${notes}` : ""}. Reply to this text to book or ask a question. Want to track it online? ${link}`.slice(0, 1450)
+              : `Car Dash Detailing: Your final quote is $${quotedPrice.toFixed(2)}. Review or accept it here: ${link}`,
+          },
+          email_: {
+            subject: `Your Car Dash Detailing quote: $${quotedPrice.toFixed(2)}`,
+            content: {
+              preheader: `Your exact price is ready: $${quotedPrice.toFixed(2)}.`,
+              heading: "Your quote is ready",
+              greeting: `Hi ${contact.name.split(" ")[0]},`,
+              intro: "Thanks for your patience. Here's your exact price based on the photos and details you sent.",
+              rows: [
+                { label: "Quote", value: `$${quotedPrice.toFixed(2)}` },
+                { label: "Request", value: updated.subject || "" },
+                { label: "Notes", value: notes },
+              ],
+              button: { label: guestThread ? "Review and book" : "Review or accept", url: link },
+              note: "Questions or want to change something? Just reply to this email.",
+              reference: id.slice(-8).toUpperCase(),
+            },
+          },
         });
       }
-    }
+    } catch (error) { console.error("Quote notification failed:", error); }
 
     return NextResponse.json(updated);
   }

@@ -324,9 +324,9 @@ export default function DetailBuilderPage() {
       } else if (action === "send") {
         const smsResponse = await fetch(`/api/invoices/${invoice.id}/sms`, { method: "POST" });
         const smsData = await smsResponse.json().catch(() => ({}));
-        if (!smsResponse.ok) throw new Error(smsData.error || "Invoice created, but the text could not be sent.");
+        if (!smsResponse.ok) throw new Error(smsData.error || "Invoice created, but it could not be sent.");
         invoice = { ...invoice, status: "sent" };
-        setMessage(`${invoice.invoiceNumber} created and texted to ${customerPhone}.`);
+        setMessage(`${invoice.invoiceNumber} created. ${smsData.message || "Sent."}`);
       } else {
         setMessage(`${invoice.invoiceNumber} created.`);
       }

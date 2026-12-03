@@ -1,6 +1,6 @@
 import {syncPlanBookings} from "@/lib/cash-bookings";
 import {prisma} from "@/lib/prisma";
-import {sendCustomerSmsWithHistory} from "@/lib/customer-sms-history";
+import {notifyCustomer} from "@/lib/notify/notify";
 import {bookingPhoneWasReleased} from "@/lib/phone-release";
 import {chicagoDay,nextPlanService,prettyDay,type CashPlan} from "@/lib/cash-maintenance";
 export const cashPrefix="owner:cash-maintenance:";
@@ -30,8 +30,21 @@ export async function notifyPlan(plan:CashPlan,kind:Kind,date:string){
   const body=kind==="activation"
     ? "Hi "+plan.customer+", your Car Dash Detailing monthly plan is active at "+amount+" per month, payable in cash. Your next detail is "+prettyDay(date)+"."
     : "Hi "+plan.customer+", a reminder from Car Dash Detailing: your monthly detail is "+prettyDay(date)+". Your plan is "+amount+" per month, payable in cash.";
-  const result=await sendCustomerSmsWithHistory({to:schedule.phone,body});
-  const value=result.sent&&result.sid?"sent:"+result.sid:"retry:"+String(Date.now()+3600000);
+  // Text only with the customer's own SMS consent; email either way.
+  const user=current.userId?await prisma.user.findUnique({where:{id:current.userId},select:{email:true}}):null;
+  const result=await notifyCustomer({
+    type:"recurring_reminder",key,customerName:plan.customer,phone:schedule.phone,email:user?.email||null,
+    sms:{body},
+    email_:{subject:kind==="activation"?"Your Car Dash monthly plan is active":"Reminder: your monthly Car Dash detail",content:{
+      preheader:"Your next monthly detail is "+prettyDay(date)+".",
+      heading:kind==="activation"?"Your monthly plan is active":"Your monthly detail is coming up",
+      greeting:"Hi "+plan.customer.split(" ")[0]+",",
+      intro:kind==="activation"?"Thanks for joining the Car Dash monthly plan.":"A quick reminder about your next monthly detail.",
+      rows:[{label:"Next detail",value:prettyDay(date)+(schedule.time?" at "+schedule.time:"")},{label:"Location",value:schedule.address||""},{label:"Plan",value:amount+" per month, payable in cash"}],
+    }},
+  });
+  const delivered=result.sms.status==="sent"||result.email.status==="sent"||result.sms.status==="duplicate"||result.email.status==="duplicate";
+  const value=delivered?"sent:"+(result.sms.id||result.email.id||"ok"):"retry:"+String(Date.now()+3600000);
   await prisma.siteContent.update({where:{key},data:{value}});
   return value;
 }

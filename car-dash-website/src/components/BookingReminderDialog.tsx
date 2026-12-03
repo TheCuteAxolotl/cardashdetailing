@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import NotificationChannelPicker, { defaultChannels, type Channel, type ChannelInfo } from "@/components/NotificationChannelPicker";
 
 type Booking = {
   id: string;
@@ -15,7 +16,7 @@ type Preview = {
   customerName: string;
   customerPhone: string;
   message: string;
-  recordedConsent: boolean;
+  channels: ChannelInfo;
   alreadyScheduledOrSent: boolean;
   priorStatus: "sent" | "processing" | null;
 };
@@ -28,7 +29,7 @@ export default function BookingReminderDialog({
   onClose: () => void;
 }) {
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [consentConfirmed, setConsentConfirmed] = useState(false);
+  const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [success, setSuccess] = useState("");
@@ -44,7 +45,7 @@ export default function BookingReminderDialog({
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Could not prepare the appointment reminder.");
-        if (!controller.signal.aborted) setPreview(data);
+        if (!controller.signal.aborted) { setPreview(data); setChannels(defaultChannels(data.channels)); }
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : "Could not load reminder.");
@@ -58,8 +59,8 @@ export default function BookingReminderDialog({
 
   async function sendNow() {
     if (!preview || sending || preview.alreadyScheduledOrSent) return;
-    if (!preview.recordedConsent && !consentConfirmed) {
-      setError("Confirm that the customer agreed to receive this reminder by SMS.");
+    if (!channels.length) {
+      setError("Choose how to send the reminder.");
       return;
     }
     setSending(true);
@@ -71,12 +72,12 @@ export default function BookingReminderDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirmSend: true,
-          confirmSmsPermission: consentConfirmed,
+          channels,
         }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not text the appointment reminder.");
-      setSuccess("Reminder SMS submitted! It will appear in the customer's existing message history.");
+      if (!response.ok) throw new Error(data.error || "Could not send the appointment reminder.");
+      setSuccess(data.message || "Reminder sent.");
       setPreview((current) => current ? { ...current, alreadyScheduledOrSent: true, priorStatus: "sent" } : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not text the reminder.");
@@ -93,7 +94,7 @@ export default function BookingReminderDialog({
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#8BC1D4]">Car Dash · Customer reminder</p>
             <h2 id="manual-reminder-heading" className="mt-2 text-2xl font-bold">Send Reminder Now</h2>
-            <p className="mt-2 text-sm leading-6 text-white/55">Send one appointment reminder now instead of waiting for the automatic 2-hour text.</p>
+            <p className="mt-2 text-sm leading-6 text-white/55">Send one appointment reminder now instead of waiting for the automatic 2-hour reminder.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-xl border border-white/15 px-3 py-2 text-white/65">✕</button>
         </header>
@@ -105,11 +106,11 @@ export default function BookingReminderDialog({
           <p className="mt-1 text-white/55">{booking.preferredDate || "Date missing"} · {booking.preferredTime || "Time missing"}</p>
         </div>
 
-        {loading && <p className="mt-5 text-sm text-white/60">Preparing your SMS preview…</p>}
+        {loading && <p className="mt-5 text-sm text-white/60">Preparing your reminder preview…</p>}
         {preview && (
           <>
             <div className="mt-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-white/45">Customer text preview</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-white/45">Message preview</p>
               <div className="whitespace-pre-wrap break-words rounded-2xl border border-white/10 bg-[#07131B] p-4 text-sm leading-6 text-[#E3EDF2]">
                 {preview.message}
                 {"\n"}Reply STOP to opt out or HELP for help.
@@ -119,17 +120,12 @@ export default function BookingReminderDialog({
             {preview.alreadyScheduledOrSent ? (
               <div role="status" className="mt-5 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
                 {preview.priorStatus === "sent"
-                  ? "A reminder has already been sent for this appointment. No duplicate SMS will be sent."
-                  : "A reminder is already being processed for this appointment. No duplicate SMS will be sent."}
+                  ? "A reminder has already been sent for this appointment. Nothing will be sent again."
+                  : "A reminder is already being processed for this appointment. Nothing will be sent again."}
               </div>
             ) : (
               <>
-                {!preview.recordedConsent && (
-                  <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm leading-6 text-white/80">
-                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#6EAEC6]" checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} />
-                    <span><strong className="text-amber-100">SMS consent not recorded.</strong> I confirm this customer has agreed to receive this appointment reminder by text. This approval is for this one message only.</span>
-                  </label>
-                )}
+                <div className="mt-5"><NotificationChannelPicker info={preview.channels} value={channels} onChange={setChannels} /></div>
                 <p className="mt-4 text-xs leading-5 text-white/45">
                   Sending now replaces the automatic 2-hour reminder for this appointment, so the customer won’t receive two reminders for the same booking.
                 </p>
@@ -143,9 +139,9 @@ export default function BookingReminderDialog({
 
         <div className="mt-6 flex flex-wrap gap-3">
           {preview && !preview.alreadyScheduledOrSent && (
-            <button type="button" disabled={sending || (!preview.recordedConsent && !consentConfirmed)} onClick={sendNow}
+            <button type="button" disabled={sending || !channels.length} onClick={sendNow}
               className="rounded-xl bg-[#6EAEC6] px-5 py-3 text-sm font-bold text-[#07131B] disabled:opacity-40">
-              {sending ? "Sending reminder…" : "Confirm & Send SMS Now"}
+              {sending ? "Sending reminder…" : "Confirm & Send Now"}
             </button>
           )}
           <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/65">{success ? "Done" : "Close"}</button>

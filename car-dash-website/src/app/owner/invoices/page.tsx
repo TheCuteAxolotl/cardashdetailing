@@ -1,5 +1,6 @@
 "use client";
 
+import InvoiceSendDialog from "@/components/InvoiceSendDialog";
 import NumberInput from "@/components/NumberInput";
 
 import { useEffect, useMemo, useState } from "react";
@@ -136,6 +137,7 @@ function statusClass(status: Invoice["status"]) {
 }
 
 export default function OwnerInvoicesPage() {
+  const [sendingInvoice, setSendingInvoice] = useState<{ id: string; invoiceNumber: string } | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [form, setForm] = useState<FormState>(blankForm());
   const [loading, setLoading] = useState(true);
@@ -255,23 +257,12 @@ export default function OwnerInvoicesPage() {
     let current = invoice || selected;
     if (!current && form.customerName) current = await saveInvoice();
     if (!current) return;
-    if (!current.customerPhone) {
-      setMessage("Add the customer's phone number before sending by SMS.");
+    if (!current.customerPhone && !current.customerEmail) {
+      setMessage("Add the customer's email or phone number before sending.");
       return;
     }
-    setSaving(true);
     setMessage("");
-    try {
-      const response = await fetch(`/api/invoices/${current.id}/sms`, { method: "POST" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not send SMS");
-      setMessage(data.receipt ? `PAID receipt sent to ${current.customerPhone}.` : `Invoice sent to ${current.customerPhone}.`);
-      await loadInvoices();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not send SMS");
-    } finally {
-      setSaving(false);
-    }
+    setSendingInvoice({ id: current.id, invoiceNumber: current.invoiceNumber });
   }
 
   async function removeInvoice(invoice: Invoice) {
@@ -315,6 +306,7 @@ export default function OwnerInvoicesPage() {
 
   return (
     <main className="min-h-screen bg-[#07131B] px-4 py-8 text-white sm:px-6 lg:px-8">
+      {sendingInvoice && <InvoiceSendDialog invoiceId={sendingInvoice.id} invoiceNumber={sendingInvoice.invoiceNumber} onClose={() => setSendingInvoice(null)} onSent={(text) => { setMessage(text); void loadInvoices(); }} />}
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -417,7 +409,7 @@ export default function OwnerInvoicesPage() {
 
             <div className="mt-7 flex flex-wrap gap-3">
               <button disabled={saving} onClick={() => saveInvoice()} className="rounded-xl bg-[#6EAEC6] px-5 py-3 text-sm font-bold text-[#07131B] disabled:opacity-50">{saving ? "Saving…" : form.id ? "Save changes" : "Create invoice"}</button>
-              <button disabled={saving || !form.id} onClick={() => sendSms()} className="rounded-xl border border-[#6EAEC6]/30 px-5 py-3 text-sm font-semibold text-[#B9E0EC] disabled:opacity-35">{form.status === "paid" && totals.total > 0 && totals.balance <= 0 ? "Text PAID receipt" : "Send invoice via SMS"}</button>
+              <button disabled={saving || !form.id} onClick={() => sendSms()} className="rounded-xl border border-[#6EAEC6]/30 px-5 py-3 text-sm font-semibold text-[#B9E0EC] disabled:opacity-35">{form.status === "paid" && totals.total > 0 && totals.balance <= 0 ? "Send PAID receipt" : "Send invoice"}</button>
               <button disabled={!form.id} onClick={() => copyLink()} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-35">Copy link</button>
               {form.shareToken && <a href={`/invoice/${form.shareToken}`} target="_blank" rel="noreferrer" className="rounded-xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/75">Preview</a>}
             </div>
@@ -466,7 +458,7 @@ export default function OwnerInvoicesPage() {
                     <div className="mt-4 flex items-end justify-between"><span className="text-xs text-white/35">Balance</span><span className="text-lg font-bold">{currency.format(invoice.totals.balance)}</span></div>
                   </button>
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-white/6 pt-3">
-                    <button onClick={() => sendSms(invoice)} className="rounded-lg border border-[#6EAEC6]/20 px-2.5 py-1.5 text-xs text-[#B9E0EC]">SMS</button>
+                    <button onClick={() => sendSms(invoice)} className="rounded-lg border border-[#6EAEC6]/20 px-2.5 py-1.5 text-xs text-[#B9E0EC]">Send</button>
                     <button onClick={() => copyLink(invoice)} className="rounded-lg border border-white/8 px-2.5 py-1.5 text-xs text-white/55">Copy link</button>
                     <a href={`/invoice/${invoice.shareToken}`} target="_blank" rel="noreferrer" className="rounded-lg border border-white/8 px-2.5 py-1.5 text-xs text-white/55">Open</a>
                     {(isOwner || Boolean(currentUserId && invoice.createdById === currentUserId)) && (

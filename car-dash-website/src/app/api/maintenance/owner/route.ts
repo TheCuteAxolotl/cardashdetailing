@@ -1,4 +1,25 @@
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
+import { notifyCustomer, reasonText } from "@/lib/notify/notify";
+
+/** Plan offer link: email always, text only with the customer's own consent. */
+function sendPlanOffer(offer: { id: string; customerName?: string | null; customerPhone?: string | null; customerEmail?: string | null; name?: string }, link: string, requestId = "first") {
+  const name = offer.customerName || "there";
+  return notifyCustomer({
+    type: "plan_offer", key: `plan_offer:${offer.id}:${requestId}`, manual: true,
+    customerName: name, phone: offer.customerPhone || null, email: offer.customerEmail || null,
+    sms: { body: `Car Dash Detailing: Your private monthly maintenance plan is ready: ${link}` },
+    email_: {
+      subject: "Your Car Dash monthly maintenance plan",
+      content: {
+        preheader: "Your private maintenance plan link is ready.",
+        heading: "Your maintenance plan is ready",
+        greeting: `Hi ${name.split(" ")[0]},`,
+        intro: "Here's the private link to review and start your monthly maintenance plan.",
+        rows: [{ label: "Plan", value: offer.name || "" }],
+        button: { label: "Review your plan", url: link },
+      },
+    },
+  });
+}
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import {
@@ -111,13 +132,10 @@ export async function POST(request: NextRequest) {
       let sent = false;
       let sendWarning = "";
 
-      if (Boolean(body.sendNow) && customerPhone) {
-        const sms = await sendCustomerSmsWithHistory({
-          to: customerPhone,
-          body: `Car Dash Detailing: Your private monthly maintenance plan is ready: ${link}`,
-        });
-        sent = sms.sent;
-        if (!sms.sent) sendWarning = "Offer created, but the text message could not be sent.";
+      if (Boolean(body.sendNow) && (customerPhone || customerEmail)) {
+        const result = await sendPlanOffer(offer, link);
+        sent = result.sms.status === "sent" || result.email.status === "sent";
+        if (!sent) sendWarning = "Offer created, but it couldn't be delivered by text or email.";
       }
 
       return NextResponse.json({ success: true, offer, link, sent, warning: sendWarning || undefined });
@@ -126,20 +144,16 @@ export async function POST(request: NextRequest) {
     if (action === "send_offer") {
       const offer = await getMaintenanceOfferById(String(body.offerId || ""));
       if (!offer) return NextResponse.json({ error: "Offer not found." }, { status: 404 });
-      if (!offer.customerPhone) {
-        return NextResponse.json({ error: "This offer does not have a client phone number." }, { status: 400 });
+      if (!offer.customerPhone && !offer.customerEmail) {
+        return NextResponse.json({ error: "This offer has no client phone or email." }, { status: 400 });
       }
 
       const link = `${getPublicSiteUrl()}/maintenance/${offer.shareToken}`;
-      const sms = await sendCustomerSmsWithHistory({
-        to: offer.customerPhone,
-        body: `Car Dash Detailing: Your private monthly maintenance plan is ready: ${link}`,
-      });
-
-      if (!sms.sent) {
-        return NextResponse.json({ error: "The offer link could not be sent by text." }, { status: 502 });
+      const result = await sendPlanOffer(offer, link, String(body.requestId || Date.now()));
+      if (result.sms.status !== "sent" && result.email.status !== "sent") {
+        return NextResponse.json({ error: `The offer link couldn't be delivered. Text: ${reasonText(result.sms.reason) || result.sms.status}. Email: ${reasonText(result.email.reason) || result.email.status}.` }, { status: 502 });
       }
-      return NextResponse.json({ success: true, link });
+      return NextResponse.json({ success: true, link, sentBy: [result.email.status === "sent" && "email", result.sms.status === "sent" && "text"].filter(Boolean) });
     }
 
     if (action === "set_offer_active") {

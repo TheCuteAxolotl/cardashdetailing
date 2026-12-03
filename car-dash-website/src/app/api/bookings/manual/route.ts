@@ -8,8 +8,7 @@ import { formatBookingTime, isDateString, normalizeBookingTime } from "@/lib/boo
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { replaceBookingOwnerDetails } from "@/lib/booking-owner-details";
 import { normalizePhoneNumber } from "@/lib/twilio-sms";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
-import { manualBookingConfirmationText } from "@/lib/manual-booking-confirmation";
+import { notifyBooking } from "@/lib/notify/booking-notices";
 import { resolveOwnerPricing } from "@/lib/booking-catalog";
 import { loadCatalogSource } from "@/lib/booking-catalog-source";
 import { cleanConditionTags, withConditionNotes } from "@/lib/booking-conditions";
@@ -56,20 +55,17 @@ export async function POST(request: NextRequest) {
     const ownerNotes = clean(body.notes, 2000);
     const customerPhone = clean(body.customerPhone, 60);
     const normalizedPhone = normalizePhoneNumber(customerPhone);
-    // Checked by default in the manual booking form. Staff can turn this off
-    // for customers who didn't agree to transactional appointment texts.
-    const sendConfirmationSms = body.sendConfirmationSms !== false;
-    if (sendConfirmationSms && customerPhone && !normalizedPhone) {
-      return NextResponse.json({
-        error: "Enter a valid mobile number, or turn off the booking confirmation text.",
-      }, { status: 400 });
+    // Staff can't opt a customer in to texts. The confirmation goes by email,
+    // and by text only if this number has documented consent of its own.
+    const sendConfirmation = body.sendConfirmationSms !== false && body.sendConfirmation !== false;
+    if (customerPhone && !normalizedPhone) {
+      return NextResponse.json({ error: "Enter a valid customer phone number." }, { status: 400 });
     }
     const baseNotes = [
       ...priceLines,
       "Booking source: Added manually from the Car Dash dashboard",
       `Scheduled: ${preferredDate} at ${formatBookingTime(normalizedTime)}`,
-      "SMS consent: " + (sendConfirmationSms && normalizedPhone ? "Yes" : "No"),
-      "SMS consent source: Manually booked by staff (appointment updates only)",
+      "SMS consent: Not recorded (staff booking; customer's own opt-in required)",
     ].filter(Boolean).join("\n");
     const conditionTags = cleanConditionTags(body.conditionTags);
     const notes = replaceBookingOwnerDetails(conditionTags.length ? withConditionNotes(baseNotes, conditionTags) : baseNotes, clean(body.serviceAddress, 500), ownerNotes);
@@ -93,29 +89,24 @@ export async function POST(request: NextRequest) {
       status: "confirmed",
     });
 
-    // A confirmed manual booking is saved even if the SMS provider is unavailable.
-    // Return the actual send result so the dashboard never claims a failed text sent.
-    let confirmationSms: { status: "sent" | "failed" | "skipped"; reason?: string };
-    if (!sendConfirmationSms) {
-      confirmationSms = { status: "skipped", reason: "disabled" };
-    } else if (!normalizedPhone) {
-      confirmationSms = { status: "skipped", reason: "missing_phone" };
-    } else {
+    // A confirmed manual booking is saved even if sending fails. Report each
+    // channel's real result so the dashboard never claims a failed send worked.
+    let confirmationSms: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
+    let confirmationEmail: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
+    if (sendConfirmation) {
       try {
-        const result = await sendCustomerSmsWithHistory({
-          to: normalizedPhone,
-          body: manualBookingConfirmationText(booking, clean(body.serviceAddress, 500)),
-        });
-        confirmationSms = result.sent
-          ? { status: "sent" }
-          : { status: "failed", reason: result.reason || "provider_error" };
-      } catch (smsError) {
-        console.error("Manual booking confirmation SMS failed:", smsError);
+        const result = await notifyBooking(booking, "booking_confirmed", { manual: true, actorId: auth?.id || null });
+        const map = (r: { status: string; reason?: string }) => ({ status: (r.status === "duplicate" ? "sent" : r.status) as "sent" | "failed" | "skipped", reason: r.reason });
+        confirmationSms = map(result.sms);
+        confirmationEmail = map(result.email);
+      } catch (error) {
+        console.error("Manual booking confirmation failed:", error);
         confirmationSms = { status: "failed", reason: "provider_error" };
+        confirmationEmail = { status: "failed", reason: "provider_error" };
       }
     }
 
-    return NextResponse.json({ booking, confirmationSms }, { status: 201 });
+    return NextResponse.json({ booking, confirmationSms, confirmationEmail }, { status: 201 });
   } catch (error) {
     console.error("Manual booking creation failed:", error);
     if (error instanceof BookingSlotConflictError || error instanceof BookingSlotUnavailableError) {

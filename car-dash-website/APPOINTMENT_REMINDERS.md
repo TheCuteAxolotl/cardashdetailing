@@ -2,16 +2,15 @@
 
 ## What gets sent
 - Every five minutes, the production cron checks confirmed bookings whose start time is about two hours away in the configured booking timezone (default `America/Chicago`).
-- It texts the customer's existing phone number using the site's existing Twilio Messaging Service.
+- It emails the customer, and also texts them when they have current SMS consent (see `NOTIFICATIONS.md`). Both go through `lib/notify`.
 - The message includes the service, available vehicle details, appointment date/time and the service address **only when one was recorded**. Private owner notes are never included.
 - The SMS is stored in both the phone-number conversation timeline and the booking's chat (de-duplicated by Twilio SID in the unified inbox).
 
 ## Safety
 - **Confirmed bookings only.** Pending bookings and quotes never trigger reminders.
-- **Consent required.** Only bookings with the existing exact `SMS consent: Yes` note are eligible. Manually entered bookings have no consent by default.
+- **Consent required for texts.** Texts go only to numbers whose latest consent record is an opt-in (website checkbox, preference link, or START reply). Older website bookings with `SMS consent: Yes` still count unless a later STOP exists. Staff-entered bookings never count. Everyone with a valid email gets the email reminder.
 - Cancelled/completed bookings don't get reminders. Changes to the appointment time automatically change what is eligible.
-- Uses a unique database lock per booking/date/time to avoid duplicate reminders from simultaneous cron invocations.
-- SMS send failures release the lock so a later cron invocation can retry during the ten-minute window. After Twilio accepts a send, the lock is kept even if history logging fails.
+- One row per booking/date/time/channel in `NotificationLog` (unique key) prevents duplicates from overlapping cron runs or a manual reminder. Temporary failures are retried by the same cron for up to 24 hours (3 attempts).
 - No customer reminders send without a configured `CRON_SECRET` (and existing Twilio credentials).
 
 ## Activate

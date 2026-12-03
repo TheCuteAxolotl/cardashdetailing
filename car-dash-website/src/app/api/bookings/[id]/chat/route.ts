@@ -4,13 +4,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import {
-  bookingHasSmsConsent,
   ensureBookingConversation,
   notifyBookingChatDiscord,
   verifyBookingChatKey,
 } from "@/lib/booking-chat";
+import { legacyBookingConsent, smsConsentStatus } from "@/lib/notify/consent";
 import { sendTransactionalSms } from "@/lib/twilio-sms";
-import { bookingPhoneWasReleased } from "@/lib/phone-release";
 
 async function getAccess(request: NextRequest, bookingId: string) {
   const booking = await prisma.booking.findUnique({
@@ -174,8 +173,9 @@ export async function POST(
     // Staff replies are sent as real SMS messages when the booking has SMS consent.
     // The same message stays in the booking conversation so the website and text thread
     // remain synchronized.
-    if (bookingHasSmsConsent(allowed.booking.notes)) {
-      if(await bookingPhoneWasReleased(allowed.booking.customerPhone,allowed.booking.createdAt)){
+    const smsStatus = await smsConsentStatus(allowed.booking.customerPhone, legacyBookingConsent(allowed.booking));
+    if (smsStatus.eligible || smsStatus.reason === "number_released") {
+      if(smsStatus.reason === "number_released"){
         return NextResponse.json({
           success:true,delivery:"website",
           warning:"Message saved in the website chat. The customer removed this phone number; update the booking before texting.",

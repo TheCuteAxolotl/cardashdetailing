@@ -60,6 +60,7 @@ const groups: Array<{ label: string; icon: IconName; items: NavItem[] }> = [
       { href: "/owner/messages", adminHref: "/admin/messages", label: "Messages", icon: "message", permissions: ["smsInbox"] },
       { href: "/owner/calls", label: "Business phone", icon: "phone", permissions: ["businessPhone"] },
       { href: "/owner/email", label: "Email", icon: "message", ownerOnly: true },
+      { href: "/owner/notifications", label: "Notifications & consent", icon: "support", ownerOnly: true },
       { href: "/owner/support", adminHref: "/admin/support", label: "Support inbox", icon: "support", permissions: ["support"] },
     ],
   },

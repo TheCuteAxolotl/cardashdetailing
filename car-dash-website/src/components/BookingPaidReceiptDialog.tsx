@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import NotificationChannelPicker, { defaultChannels, type Channel, type ChannelInfo } from "@/components/NotificationChannelPicker";
 
 type Booking = {
   id: string;
@@ -42,7 +43,8 @@ export default function BookingPaidReceiptDialog({
   const [reference, setReference] = useState("");
   const [paymentId, setPaymentId] = useState(() => crypto.randomUUID());
   const [paymentReceived, setPaymentReceived] = useState(false);
-  const [smsConsentConfirmed, setSmsConsentConfirmed] = useState(false);
+  const [channelInfo, setChannelInfo] = useState<ChannelInfo | null>(null);
+  const [channels, setChannels] = useState<Channel[]>([]);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(true);
@@ -55,6 +57,10 @@ export default function BookingPaidReceiptDialog({
     let active = true;
     (async () => {
       try {
+        fetch("/api/bookings/" + encodeURIComponent(booking.id) + "/notify", { cache: "no-store" })
+          .then((r) => r.ok ? r.json() : null)
+          .then((d) => { if (active && d?.channels) { setChannelInfo(d.channels); setChannels(defaultChannels(d.channels)); } })
+          .catch(() => {});
         const response = await fetch(endpoint, { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Could not check for existing receipts.");
@@ -79,7 +85,7 @@ export default function BookingPaidReceiptDialog({
   const remainingAfter = Math.max(0, Math.round((balance - Math.max(0, nextPayment)) * 100) / 100);
   const canRecord = !loading && balance > 0 && Number.isFinite(nextPayment)
     && nextPayment > 0 && Math.round(nextPayment * 100) <= Math.round(balance * 100)
-    && total > 0 && paymentReceived && smsConsentConfirmed;
+    && total > 0 && paymentReceived && channels.length > 0;
 
   async function createAndText(event: React.FormEvent) {
     event.preventDefault();
@@ -87,7 +93,7 @@ export default function BookingPaidReceiptDialog({
     setSuccess("");
     if (sending) return;
     if (!canRecord) {
-      setError("Enter a valid total and received payment. Payment cannot exceed the balance, and both confirmations are required.");
+      setError("Enter a valid total and received payment. Payment cannot exceed the balance, and confirm the payment and choose how to send the receipt.");
       return;
     }
     setSending(true);
@@ -98,7 +104,7 @@ export default function BookingPaidReceiptDialog({
         body: JSON.stringify({
           totalAmount: total, paidAmount: nextPayment, dueDate,
           method, reference: reference.trim(), paymentId,
-          paymentReceived, smsConsentConfirmed,
+          paymentReceived, channels,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -110,14 +116,14 @@ export default function BookingPaidReceiptDialog({
         return;
       }
       if (payload.alreadySent) {
-        setSuccess("This payment was already recorded and its receipt text was sent. No duplicate payment was added.");
+        setSuccess("This payment was already recorded and its receipt was sent. No duplicate payment was added.");
       } else {
-        setSuccess("Payment recorded and receipt submitted to the SMS provider!");
+        const how = [payload.emailSent && "email", payload.smsSent && "text"].filter(Boolean).join(" and ");
+        setSuccess(`Payment recorded and receipt sent by ${how || "the selected channel"}.`);
       }
       setPaidAmount("");
       setReference("");
       setPaymentReceived(false);
-      setSmsConsentConfirmed(false);
       setPaymentId(crypto.randomUUID());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the receipt.");
@@ -199,7 +205,7 @@ export default function BookingPaidReceiptDialog({
                 <div className="border-t border-white/10 pt-3 text-right text-lg font-bold">{currency.format(remainingAfter)}</div>
               </div>
               {nextPayment > balance && <p role="alert" className="mt-2 text-red-200">Payment cannot exceed the amount owed.</p>}
-              <p className="mt-3 text-xs text-white/45">{remainingAfter > 0 ? "The SMS and customer receipt will show PARTIAL PAYMENT and the amount still owed." : "The invoice will be marked PAID once the balance reaches $0.00."}</p>
+              <p className="mt-3 text-xs text-white/45">{remainingAfter > 0 ? "The receipt will show PARTIAL PAYMENT and the amount still owed." : "The invoice will be marked PAID once the balance reaches $0.00."}</p>
             </section>}
 
             {balance > 0 && <section className="mt-5 space-y-3 rounded-2xl border border-white/10 bg-black/15 p-4 text-sm text-white/80">
@@ -207,10 +213,7 @@ export default function BookingPaidReceiptDialog({
                 <input type="checkbox" checked={paymentReceived} onChange={(e) => setPaymentReceived(e.target.checked)} className="mt-1 h-4 w-4 accent-[#6EAEC6]" />
                 <span>I confirm Car Dash Detailing actually received this payment (not just a promise to pay).</span>
               </label>
-              <label className="flex cursor-pointer items-start gap-3">
-                <input type="checkbox" checked={smsConsentConfirmed} onChange={(e) => setSmsConsentConfirmed(e.target.checked)} className="mt-1 h-4 w-4 accent-[#6EAEC6]" />
-                <span>The customer agreed to receive this receipt by SMS at the number above.</span>
-              </label>
+              {channelInfo ? <NotificationChannelPicker info={channelInfo} value={channels} onChange={setChannels} /> : <p className="text-xs text-white/50">Checking how to reach the customer…</p>}
             </section>}
             {balance <= 0 && <p className="mt-5 text-sm text-emerald-200">This invoice is fully paid. No further payment is owed.</p>}
           </>
@@ -220,7 +223,7 @@ export default function BookingPaidReceiptDialog({
         {success && <p role="status" className="mt-4 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-200">{success}</p>}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          {!loading && balance > 0 && <button type="submit" disabled={sending || !canRecord} className="rounded-xl bg-[#6EAEC6] px-5 py-3 text-sm font-bold text-[#07131B] disabled:opacity-40">{sending ? "Saving & texting…" : "Record payment & text receipt"}</button>}
+          {!loading && balance > 0 && <button type="submit" disabled={sending || !canRecord} className="rounded-xl bg-[#6EAEC6] px-5 py-3 text-sm font-bold text-[#07131B] disabled:opacity-40">{sending ? "Saving & sending…" : "Record payment & send receipt"}</button>}
           <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/65">{balance <= 0 ? "Done" : "Close"}</button>
           {receipt && <a href="/owner/invoices" className="self-center text-sm font-semibold text-[#B9E0EC] underline">Manage invoices</a>}
         </div>

@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/privacy-policy',
 });
 
-const effectiveDate = "September 12, 2026";
+const effectiveDate = "December 3, 2026";
 
 export default function PrivacyPolicyPage() {
   return (
@@ -52,7 +52,8 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-xl font-semibold text-white">SMS and mobile information</h2>
             <p className="mt-3">
               If you separately opt in to SMS, Car Dash Detailing may send transactional or customer-care text messages related to
-              your quote, booking, appointment, or service. Message frequency varies. Message and data rates may apply. Reply STOP
+              your quote requests, appointments, appointment reminders, service updates, and payment confirmations. We keep a record
+              of when and how you opted in or out. Message frequency varies. Message and data rates may apply. Reply STOP
               to opt out or HELP for help.
             </p>
             <p className="mt-3">
@@ -93,8 +94,9 @@ export default function PrivacyPolicyPage() {
           <section className="legal-section">
             <h2 className="text-xl font-semibold text-white">Your choices</h2>
             <p className="mt-3">
-              You may choose not to opt in to SMS and can still request or purchase services. If you have opted in to SMS, you can
-              reply STOP to unsubscribe at any time. You may contact us to ask questions about your information or request updates
+              You may choose not to opt in to SMS and can still request or purchase services. Without SMS consent, we send booking
+              confirmations, appointment reminders, and important service updates by email. If you have opted in to SMS, you can
+              reply STOP to unsubscribe at any time, or use the &quot;Text message preferences&quot; link in any of our emails. You may contact us to ask questions about your information or request updates
               to information you have provided, subject to legal and recordkeeping requirements.
             </p>
             <p className="mt-3">

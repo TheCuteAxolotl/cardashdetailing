@@ -2,8 +2,7 @@ import { KEEP_SERVICE_KEY, replacePricingNoteLines, resolveOwnerPricing } from "
 import { loadCatalogSource } from "@/lib/booking-catalog-source";
 import { cleanConditionTags, withConditionNotes } from "@/lib/booking-conditions";
 import { archiveBooking } from "@/lib/field-history";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
-import { bookingPhoneWasReleased } from "@/lib/phone-release";
+import { notifyBooking } from "@/lib/notify/booking-notices";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -11,8 +10,7 @@ import {
   isOwnerAccount,
   hasStaffPermission,
 } from "@/lib/permissions";
-import { sendTransactionalSms } from "@/lib/twilio-sms";
-import { addBookingSystemMessage, bookingHasSmsConsent, getBookingChatUrl } from "@/lib/booking-chat";
+import { addBookingSystemMessage } from "@/lib/booking-chat";
 import {
   activateBookingStatusWithSlotProtection,
   confirmBookingWithDetails,
@@ -24,29 +22,6 @@ import {
 import { formatBookingTime, isDateString, normalizeBookingTime } from "@/lib/booking-availability";
 import { replaceBookingOwnerDetails, bookingServiceAddress, bookingOwnerNotes } from "@/lib/booking-owner-details";
 
-
-function statusSms(booking: {
-  status: string;
-  serviceName: string;
-  quotedPrice: number | null;
-  preferredDate: string | null;
-  preferredTime: string | null;
-}, chatUrl: string) {
-  const total = booking.quotedPrice && booking.quotedPrice > 0 ? ` Total: $${booking.quotedPrice.toFixed(2)}.` : "";
-  const when = [booking.preferredDate, booking.preferredTime].filter(Boolean).join(" at ");
-  const schedule = when ? ` ${when}.` : "";
-
-  if (booking.status === "confirmed") {
-    return `Car Dash Detailing: Your ${booking.serviceName} appointment is confirmed.${schedule}${total} Reply to this text with questions or updates. Booking chat: ${chatUrl}`;
-  }
-  if (booking.status === "cancelled") {
-    return `Car Dash Detailing: Your ${booking.serviceName} booking has been cancelled.${schedule} Reply to this text if you need help rescheduling. Booking chat: ${chatUrl}`;
-  }
-  if (booking.status === "completed") {
-    return `Car Dash Detailing: Your ${booking.serviceName} appointment is marked complete.${total} Thank you for choosing Car Dash Detailing. Reply to this text with any questions. Booking chat: ${chatUrl}`;
-  }
-  return null;
-}
 
 export async function PUT(
   request: NextRequest,
@@ -124,16 +99,11 @@ export async function PUT(
         } catch (error) {
           console.error("Booking chat schedule update failed:", error);
         }
-        if (bookingHasSmsConsent(existing.notes) && customerPhone && !(await bookingPhoneWasReleased(customerPhone,booking.createdAt))) {
-          const chatUrl = getBookingChatUrl(booking.id, booking.customerEmail, Boolean(booking.userId));
-          try {
-            await sendCustomerSmsWithHistory({
-              to: customerPhone,
-              body: `Car Dash Detailing: Your ${booking.serviceName} appointment was updated to ${when}. Reply with questions. Booking chat: ${chatUrl}`,
-            });
-          } catch (error) {
-            console.error("Booking schedule update SMS failed:", error);
-          }
+        // Text (if opted in) and email the new time. Consent and the
+        // reassigned-number check happen inside the notifier.
+        if (booking.status !== "cancelled") {
+          try { await notifyBooking(booking, "appointment_rescheduled"); }
+          catch (error) { console.error("Booking schedule update notification failed:", error); }
         }
       }
       return NextResponse.json(booking, { status: 200 });
@@ -164,6 +134,10 @@ export async function PUT(
         body.notes !== undefined ? extra : bookingOwnerNotes(notes)
       );
       const booking=await confirmBookingWithDetails(existing.id,{...details,quotedPrice:price,notes:updatedNotes},date,time);
+      if (booking && existing.status !== "confirmed" && body.notifyCustomer !== false) {
+        try { await notifyBooking(booking, "booking_confirmed"); }
+        catch (error) { console.error("Booking confirmation notification failed:", error); }
+      }
       return NextResponse.json(booking);
     }
 
@@ -188,12 +162,9 @@ export async function PUT(
         console.error("Booking schedule chat message failed:", error);
       }
 
-      if (bookingHasSmsConsent(booking.notes) && !(await bookingPhoneWasReleased(booking.customerPhone,booking.createdAt))) {
-        const chatUrl = getBookingChatUrl(booking.id, booking.customerEmail, Boolean(booking.userId));
-        await sendCustomerSmsWithHistory({
-          to: booking.customerPhone,
-          body: `Car Dash Detailing: Your ${booking.serviceName} appointment time was updated to ${when}. Reply to this text if you have any questions. Booking chat: ${chatUrl}`,
-        });
+      if (booking.status !== "cancelled") {
+        try { await notifyBooking(booking, "appointment_rescheduled"); }
+        catch (error) { console.error("Booking reschedule notification failed:", error); }
       }
 
       return NextResponse.json(booking, { status: 200 });
@@ -222,15 +193,12 @@ export async function PUT(
         console.error("Booking chat status message failed:", error);
       }
 
-      if (bookingHasSmsConsent(booking.notes) && !(await bookingPhoneWasReleased(booking.customerPhone,booking.createdAt))) {
-        const chatUrl = getBookingChatUrl(booking.id, booking.customerEmail, Boolean(booking.userId));
-        const smsBody = statusSms(booking, chatUrl);
-        if (smsBody) {
-          await sendCustomerSmsWithHistory({
-            to: booking.customerPhone,
-            body: smsBody,
-          });
-        }
+      const notice = booking.status === "confirmed" ? "booking_confirmed" as const
+        : booking.status === "cancelled" ? "appointment_cancelled" as const
+        : booking.status === "completed" ? "service_completed" as const : null;
+      if (notice) {
+        try { await notifyBooking(booking, notice); }
+        catch (error) { console.error("Booking status notification failed:", error); }
       }
     }
 

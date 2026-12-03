@@ -1,4 +1,5 @@
 "use client";
+import NotifyCustomerDialog from "@/components/NotifyCustomerDialog";
 import { employeePreview } from "@/lib/workspace-preferences";
 
 import { useEffect, useState } from "react";
@@ -65,30 +66,12 @@ export default function AdminBookings() {
     await load();
   };
 
-  const sendArrivalUpdate = async (booking: Booking, mode: "on_the_way" | "eta") => {
-    let eta = "";
-    if (mode === "eta") {
-      eta = window.prompt("What time should the customer expect you? Example: 2:30 PM")?.trim() || "";
-      if (!eta) return;
-    }
-
+  const [notifyFor, setNotifyFor] = useState<{ booking: Booking; type: string } | null>(null);
+  const sendArrivalUpdate = (booking: Booking, mode: "on_the_way" | "eta" | "notify") => {
     setMessage("");
-    setArrivalSendingId(booking.id);
-    try {
-      const response = await fetch(`/api/bookings/${booking.id}/arrival`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, eta }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) return setMessage(data.error || "Could not send the arrival text.");
-      setMessage(`Arrival text sent to ${booking.customerName}.`);
-    } catch {
-      setMessage("Could not send the arrival text.");
-    } finally {
-      setArrivalSendingId(null);
-    }
+    setNotifyFor({ booking, type: mode === "notify" ? "booking_confirmed" : "detailer_on_the_way" });
   };
+
 
   const visible = bookings.filter((b) => filter === "all" || b.status === filter);
 
@@ -96,6 +79,7 @@ export default function AdminBookings() {
 
   return (
     <div className="min-h-screen bg-[#07131B] text-white">
+      {notifyFor && <NotifyCustomerDialog booking={notifyFor.booking} initialType={notifyFor.type} onClose={() => setNotifyFor(null)} onSent={(text) => setMessage(text)} />}
       <header className="border-b border-[#27404F] bg-[#0B1822]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
           <div><p className="text-[10px] font-semibold uppercase tracking-[.25em] text-[#6EAEC6]">Staff</p><h1 className="mt-1 text-2xl font-bold">Bookings</h1><p className="text-sm text-white/52">Customer requests, exact totals, status controls, and booking conversations.</p></div>
@@ -138,14 +122,14 @@ export default function AdminBookings() {
                         disabled={arrivalSendingId === b.id}
                         className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm font-semibold text-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {arrivalSendingId === b.id ? "Sending…" : "On my way SMS"}
+                        {arrivalSendingId === b.id ? "Sending…" : "On my way"}
                       </button>
                       <button
-                        onClick={() => sendArrivalUpdate(b, "eta")}
+                        onClick={() => sendArrivalUpdate(b, "notify")}
                         disabled={arrivalSendingId === b.id}
                         className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        Send arrival time
+                        Notify customer
                       </button>
                     </>
                   )}

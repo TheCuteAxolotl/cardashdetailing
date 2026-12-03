@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { storeInboundSms } from "@/lib/inbound-sms";
+import { recordConsentEvent } from "@/lib/notify/consent";
 import {
   getInboundSmsWebhookUrl,
   validateTwilioWebhook,
@@ -52,6 +53,24 @@ export async function POST(request: NextRequest) {
         forwardedUrl,
       });
       return twimlResponse(403);
+    }
+
+    // Record STOP / START replies in the consent history. Twilio's Messaging
+    // Service also enforces STOP itself; this keeps the website in agreement
+    // with it. HELP replies are answered by Twilio's built-in HELP message.
+    const keyword = String(params.OptOutType || "").toUpperCase()
+      || ({ STOP: "STOP", STOPALL: "STOP", UNSUBSCRIBE: "STOP", CANCEL: "STOP", END: "STOP", QUIT: "STOP", OPTOUT: "STOP", REVOKE: "STOP", START: "START", UNSTOP: "START" } as Record<string, string>)[String(params.Body || "").trim().toUpperCase()] || "";
+    if (keyword === "STOP" || keyword === "START") {
+      try {
+        await recordConsentEvent({
+          phone: params.From,
+          action: keyword === "STOP" ? "opt_out" : "opt_in",
+          source: keyword === "STOP" ? "sms_stop_keyword" : "sms_start_keyword",
+          note: `Reply "${String(params.Body || "").trim().slice(0, 20)}" · ${params.MessageSid || ""}`,
+        });
+      } catch (error) {
+        console.error("Could not record SMS keyword consent change:", error);
+      }
     }
 
     await storeInboundSms({

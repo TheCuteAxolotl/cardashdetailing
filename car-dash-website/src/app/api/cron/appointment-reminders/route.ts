@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { BOOKING_AVAILABILITY_KEY, normalizeBookingTime, parseBookingAvailabilityConfig } from "@/lib/booking-availability";
-import { bookingHasSmsConsent, ensureBookingConversation } from "@/lib/booking-chat";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
-import { bookingPhoneWasReleased } from "@/lib/phone-release";
-import { normalizePhoneNumber } from "@/lib/twilio-sms";
+import { notifyBooking } from "@/lib/notify/booking-notices";
+import { retryTemporaryFailures } from "@/lib/notify/notify";
+import { processEmailBounces } from "@/lib/notify/bounces";
 import {
-  appointmentReminderBody,
   appointmentReminderKey,
   DEFAULT_REMINDER_TIMEZONE,
   isDueForReminder,
@@ -16,14 +14,11 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-function isUniqueConstraintError(error: unknown) {
-  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
-}
 
 /**
- * Vercel Cron runs every five minutes. Each due confirmed booking with explicit
- * website SMS consent gets ONE SMS for that date/time, even when cron overlaps.
- * This never confirms pending quote requests or manual bookings lacking consent.
+ * Vercel Cron runs every five minutes. Each due confirmed booking gets ONE
+ * reminder per channel for that date/time, even when runs overlap: a text when
+ * the customer has current SMS consent, and an email either way.
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -52,97 +47,35 @@ export async function GET(request: NextRequest) {
       orderBy: { preferredTime: "asc" },
     });
 
-    const totals = { candidates: candidates.length, sent: 0, skipped: 0, failed: 0 };
+    const totals = { candidates: candidates.length, sent: 0, emailOnly: 0, skipped: 0, failed: 0, retried: 0 };
 
     for (const candidate of candidates) {
-      if (
-        !isDueForReminder(candidate, now, timezone) ||
-        !bookingHasSmsConsent(candidate.notes) ||
-        !normalizePhoneNumber(candidate.customerPhone) ||
-        await bookingPhoneWasReleased(candidate.customerPhone,candidate.createdAt)
-      ) {
-        totals.skipped++;
-        continue;
-      }
-
-      // Lock each appointment date/time before contacting Twilio. The unique
-      // SiteContent key prevents parallel cron runs from texting twice.
+      if (!isDueForReminder(candidate, now, timezone)) { totals.skipped++; continue; }
       const key = appointmentReminderKey(candidate);
       if (!key) { totals.skipped++; continue; }
+      // Reminders sent by the previous system used this SiteContent claim.
+      const oldClaim = await prisma.siteContent.findUnique({ where: { key }, select: { value: true } });
+      if (oldClaim) { totals.skipped++; continue; }
       try {
-        await prisma.siteContent.create({ data: { key, value: "claimed" } });
-      } catch (error) {
-        if (isUniqueConstraintError(error)) {
-          totals.skipped++;
-          continue;
-        }
-        throw error;
-      }
-
-      let messageSent = false;
-      try {
-        // Edits/cancellations may occur between listing and claiming a reminder.
-        const booking = await prisma.booking.findUnique({ where: { id: candidate.id } });
-        if (
-          !booking ||
-          !isDueForReminder(booking, new Date(), timezone) ||
-          !bookingHasSmsConsent(booking.notes) ||
-          !normalizePhoneNumber(booking.customerPhone) ||
-          await bookingPhoneWasReleased(booking.customerPhone,booking.createdAt) ||
-          booking.preferredDate !== candidate.preferredDate ||
-          normalizeBookingTime(booking.preferredTime) !== normalizeBookingTime(candidate.preferredTime)
-        ) {
-          totals.skipped++;
-          await prisma.siteContent.delete({ where: { key } });
-          continue;
-        }
-
-        const body = appointmentReminderBody(booking, timezone);
-        const sent = await sendCustomerSmsWithHistory({ to: booking.customerPhone, body });
-        if (!sent.sent || !sent.sid) {
-          totals.failed++;
-          await prisma.siteContent.delete({ where: { key } });
-          continue;
-        }
-        messageSent = true;
-        // Keep the lock if a DB write fails after Twilio has accepted the text:
-        // sending another message is worse than a missing history row.
-        try {
-          await prisma.siteContent.update({
-            where: { key },
-            data: { value: `sent:${sent.sid}` },
-          });
-          const conversation = await ensureBookingConversation(booking.id);
-          await prisma.bookingMessage.upsert({
-            where: { externalSid: sent.sid },
-            update: {},
-            create: {
-              conversationId: conversation.id,
-              sender: "team",
-              body: `${body}\nReply STOP to opt out or HELP for help.`,
-              channel: "sms",
-              externalSid: sent.sid,
-            },
-          });
-          await prisma.bookingConversation.update({
-            where: { id: conversation.id },
-            data: { updatedAt: new Date() },
-          });
-        } catch (historyError) {
-          console.error("Appointment reminder sent but booking chat history failed:", historyError);
-        }
-        totals.sent++;
+        // Consent, opt-outs, released numbers and duplicate protection are all
+        // checked inside the notifier; the booking is re-read right before
+        // sending, so canceled or rescheduled jobs never get the old reminder.
+        const result = await notifyBooking(candidate, "appointment_reminder");
+        if (result.sms.status === "sent") totals.sent++;
+        else if (result.email.status === "sent") totals.emailOnly++;
+        else if (result.sms.status === "duplicate" || result.email.status === "duplicate" || result.sms.reason === "no_longer_valid") totals.skipped++;
+        else totals.failed++;
       } catch (error) {
         console.error("Appointment reminder failed:", candidate.id, error);
         totals.failed++;
-        // Only release a lock when no SMS was accepted by Twilio.
-        if (!messageSent) {
-          await prisma.siteContent.delete({ where: { key } }).catch((releaseError) => {
-            console.error("Could not release appointment reminder lock:", releaseError);
-          });
-        }
       }
     }
+
+    // Safe retries for notices that hit a temporary problem earlier.
+    try { totals.retried = (await retryTemporaryFailures()).resent; }
+    catch (error) { console.error("Notification retry sweep failed:", error); }
+    try { await processEmailBounces(); }
+    catch (error) { console.error("Bounce check failed:", error); }
 
     return NextResponse.json(totals, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -1,4 +1,5 @@
 "use client";
+import SmsConsentField, { SMS_DISCLOSURE_VERSION } from "@/components/SmsConsentField";
 import SmsAttachments from "@/components/SmsAttachments";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 
@@ -161,7 +162,6 @@ export default function QuotePage() {
     event.preventDefault();
     setError("");
     if (!photos.length) return setError("Add at least one vehicle photo to request a quote.");
-    if (!smsConsent) return setError("Enable SMS consent so we can text you about your quote.");
     setSubmitting(true);
     try {
       const response = await fetch("/api/quotes", {
@@ -175,6 +175,7 @@ export default function QuotePage() {
           serviceAddress,
           attachments: photos,
           smsConsent,
+          smsDisclosureVersion: smsConsent ? SMS_DISCLOSURE_VERSION : null,
           phone,
           guestName,
           guestEmail,
@@ -311,10 +312,7 @@ export default function QuotePage() {
               <label className="cursor-pointer rounded-2xl border border-dashed border-white/15 p-6 text-center text-sm text-white/45 hover:border-[#6EAEC6]/35">Add 1–3 vehicle photos (required)<input type="file" accept="image/*" multiple onChange={files} className="hidden" /></label>
               {photos.length > 0 && <p className="text-sm text-[#6EAEC6]">{photos.length} photo(s) ready</p>}
 
-              <div className="rounded-2xl border border-white/10 bg-[#07131B]/20 p-4">
-                <label className="flex items-start gap-3 text-sm leading-6 text-white/58"><input type="checkbox" required checked={smsConsent} onChange={(e)=>setSmsConsent(e.target.checked)} className="mt-1" /><span><strong className="font-semibold text-white">Yes, text me about my quote and appointment — no spam or promotional messages.</strong> Car Dash Detailing will only text you about your quote, scheduling, appointment updates, or other messages directly related to your service. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. SMS consent is required to submit this online quote request.</span></label>
-                <p className="mt-3 pl-6 text-xs text-white/30">See our <a href="/privacy-policy" className="text-[#6EAEC6]">Privacy Policy</a> and <a href="/terms-and-conditions" className="text-[#6EAEC6]">Terms</a>.</p>
-              </div>
+              <SmsConsentField checked={smsConsent} onChange={setSmsConsent} />
 
               {error && <p className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">{error}</p>}
               <button disabled={submitting} className="rounded-full bg-[#6EAEC6] px-6 py-3.5 font-semibold text-[#0B1822] disabled:opacity-50">{submitting ? "Sending…" : "Send my quote request"}</button>
@@ -367,7 +365,7 @@ export default function QuotePage() {
                   <textarea className={`${input} min-h-36`} value={body} onChange={(e)=>setBody(e.target.value)} placeholder="Tell us what you want done and anything important we should know (pet hair, stains, third row, recent cleaning, etc.)." required />
                   <label className="cursor-pointer rounded-2xl border border-dashed border-white/15 p-5 text-center text-sm text-white/45">Add 1–3 vehicle photos (required)<input type="file" accept="image/*" multiple onChange={files} className="hidden" /></label>
                   {photos.length>0&&<p className="text-sm text-[#6EAEC6]">{photos.length} photo(s) selected</p>}
-                  <div className="rounded-2xl border border-white/10 bg-white/[.025] p-4"><label className="block text-sm text-white/60">Mobile number for quote and appointment texts (required)<input type="tel" className={`${input} mt-2`} value={phone} onChange={(e)=>setPhone(e.target.value)} placeholder="(630) 555-0123" required /></label><label className="mt-4 flex items-start gap-3 text-sm text-white/60"><input type="checkbox" required checked={smsConsent} onChange={(e)=>setSmsConsent(e.target.checked)} className="mt-1" /><span><strong className="font-semibold text-white">Yes, text me about my quote and appointment — no spam or promotional messages.</strong> Car Dash Detailing will only text you about your quote, scheduling, appointment updates, or other messages directly related to your service. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. SMS consent is required to submit this online quote request.</span></label><p className="mt-3 pl-6 text-xs text-white/35">See our <a href="/privacy-policy" className="text-[#6EAEC6]">Privacy Policy</a> and <a href="/terms-and-conditions" className="text-[#6EAEC6]">Terms and Conditions</a>.</p></div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[.025] p-4"><label className="block text-sm text-white/60">Phone number (required)<input type="tel" className={`${input} mt-2`} value={phone} onChange={(e)=>setPhone(e.target.value)} placeholder="(630) 555-0123" required /></label></div><SmsConsentField checked={smsConsent} onChange={setSmsConsent} />
                   {error&&<p className="text-sm text-[#6EAEC6]">{error}</p>}
                   <button disabled={submitting} className="rounded-full bg-[#6EAEC6] px-6 py-3 font-semibold text-[#0B1822] disabled:opacity-50">{submitting ? "Sending…" : "Request a Quote"}</button>
                 </div>

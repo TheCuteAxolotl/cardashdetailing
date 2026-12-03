@@ -17,7 +17,7 @@ export async function POST(request:NextRequest){
    if(linked.length)return NextResponse.json({error:"Remove your connected number before linking a new one."},{status:409});
    const code=String(randomInt(100000,1000000));
    await prisma.$transaction(async tx=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))::text`;const old=await tx.siteContent.findUnique({where:{key}});const state=old?JSON.parse(old.value):{};if(Date.now()-(state.sentAt||0)<60000)throw new Error("Wait a minute before requesting another code.");const day=new Date().toISOString().slice(0,10),count=state.day===day?state.count||0:0;if(count>=6)throw new Error("Daily verification limit reached. Try tomorrow.");const value=JSON.stringify({phone,hash:hash(`${auth.id}:${phone}:${code}`),sentAt:Date.now(),attempts:0,day,count:count+1});await tx.siteContent.upsert({where:{key},create:{key,value},update:{value}});});
-   const sms=await sendTransactionalSms({to:phone,body:`Car Dash verification code: ${code}. Expires in 10 minutes. Do not share this code.`,includeOptOutLine:false});
+   const sms=await sendTransactionalSms({to:phone,body:`Car Dash verification code: ${code}. Expires in 10 minutes. Do not share this code.`,includeOptOutLine:false,verificationCode:true});
    if(!sms.sent)throw new Error("Could not send verification text. Please try again later.");
    return NextResponse.json({sent:true});
   }

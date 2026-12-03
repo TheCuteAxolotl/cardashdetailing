@@ -172,8 +172,12 @@ export default function AccountProfileManager(){
            <select value={profile.contactPreference} onChange={e=>setProfile(prev=>({...prev,contactPreference:e.target.value as AccountProfile["contactPreference"]}))} className={INPUT}>
              <option value="sms">Text message</option><option value="call">Phone call</option><option value="email">Email</option>
            </select>
-           <span className="mt-1.5 block text-[11px] font-normal text-[#a99e90]">Your preference doesn't automatically opt you into marketing texts.</span>
+           <span className="mt-1.5 block text-[11px] font-normal text-[#a99e90]">This is how you'd like us to reach out personally. It doesn't sign you up for automated texts.</span>
          </label>
+         <a href="/preferences" className="block rounded-xl border border-white/10 bg-white/[.03] p-3.5 text-xs leading-5 text-[#d8cbbb] hover:border-[#d6b779]/50">
+           <strong className="block text-sm text-white">Automated text updates</strong>
+           Turn appointment and payment texts on or off for your verified phone. Email updates always continue. →
+         </a>
          <div className="flex items-center justify-between border-t border-white/10 pt-5">
            <h2 className="text-lg font-semibold">Saved addresses</h2>
            <button type="button" disabled={profile.addresses.length>=8} onClick={()=>setEditingAddress(blankAddress())}

@@ -2,13 +2,12 @@ import { invoiceItemsForBooking } from "@/lib/booking-catalog";
 import { ensureBookingReference } from "@/lib/booking-reference";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ensureBookingConversation } from "@/lib/booking-chat";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
-import { bookingPhoneWasReleased } from "@/lib/phone-release";
+import { notifyInvoice } from "@/lib/notify/invoice-notices";
+import { reasonText } from "@/lib/notify/notify";
 import { calculateInvoiceTotals, getInvoice, requireOwner, sanitizeInvoiceInput } from "@/lib/invoices";
 import type { InvoicePayment, InvoiceRecord } from "@/lib/invoices";
-import { getPublicSiteUrl, normalizePhoneNumber } from "@/lib/twilio-sms";
-import { paidReceiptInvoiceId, paymentReceiptSmsText } from "@/lib/paid-receipt";
+import { getPublicSiteUrl } from "@/lib/twilio-sms";
+import { paidReceiptInvoiceId } from "@/lib/paid-receipt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +29,7 @@ function payloadForInvoice(invoice: NonNullable<Awaited<ReturnType<typeof getInv
   };
 }
 
+
 function uniqueConflict(error: unknown) {
   return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
 }
@@ -43,7 +43,7 @@ export async function GET(_request: Request, context: Context) {
   });
 }
 
-/** Record a payment against one booking invoice, then acknowledge that payment by SMS. */
+/** Record a payment against one booking invoice, then send a receipt by email and/or text. */
 export async function POST(request: Request, context: Context) {
   if (!(await requireOwner())) return NextResponse.json({ error: "Owner access required" }, { status: 403 });
   const url = new URL(request.url);
@@ -59,23 +59,13 @@ export async function POST(request: Request, context: Context) {
     if (!["confirmed", "completed"].includes(booking.status)) {
       return NextResponse.json({ error: "Only confirmed or completed appointments can have receipts." }, { status: 409 });
     }
-    if (!normalizePhoneNumber(booking.customerPhone)) {
-      return NextResponse.json({ error: "Add a valid customer phone number first." }, { status: 400 });
-    }
-
-    if (await bookingPhoneWasReleased(booking.customerPhone,booking.createdAt)) {
-      return NextResponse.json({
-        error:"This customer's previously connected phone number was removed. Update the booking contact before sending a payment receipt.",
-      },{status:409});
-    }
-
     const body = await request.json().catch(() => ({}));
     if (body?.paymentReceived !== true) {
       return NextResponse.json({ error: "Confirm that this payment was actually received." }, { status: 400 });
     }
-    if (body?.smsConsentConfirmed !== true) {
-      return NextResponse.json({ error: "Confirm that the customer agreed to receive a text." }, { status: 400 });
-    }
+    // How to send the receipt. Texting still requires the customer's own
+    // recorded consent; that is checked by the notifier, not trusted from here.
+    const channels = Array.isArray(body?.channels) ? body.channels.filter((c: unknown) => c === "sms" || c === "email") : ["sms", "email"];
 
     // The client keeps this ID unchanged if saving succeeds but sending fails.
     const requestId = String(body?.paymentId || "").trim();
@@ -199,77 +189,36 @@ export async function POST(request: Request, context: Context) {
     }
     const result = payloadForInvoice(invoice);
 
-    // A distinct claim per payment prevents duplicate texts while allowing the
-    // next week's payment to be acknowledged with its own receipt.
-    const smsKey = `payment-receipt-sms:${identifier}:${paymentId}`;
-    try {
-      await prisma.siteContent.create({ data: { key: smsKey, value: "claimed" } });
-    } catch (error) {
-      if (uniqueConflict(error)) {
-        const previous = await prisma.siteContent.findUnique({ where: { key: smsKey } });
-        return NextResponse.json({ ...result, ...(previous?.value === "claimed" ? { sending: true } : { alreadySent: true }) }, {
-          status: previous?.value === "claimed" ? 202 : 200,
-        });
-      }
-      throw error;
+    // One receipt per payment per channel; the notification log's unique key
+    // stops double-clicks, retries or a second tab from sending it twice.
+    const latest = await getInvoice(identifier);
+    const payment = latest?.payments.find((item) => item.id === paymentId);
+    if (!latest || latest.status === "void" || !payment) {
+      return NextResponse.json({ error: "Invoice changed. Refresh before sending." }, { status: 409 });
     }
-
-    let sent = false;
-    try {
-      const latest = await getInvoice(identifier);
-      const payment = latest?.payments.find((item) => item.id === paymentId);
-      if (!latest || latest.status === "void" || !payment) {
-        await prisma.siteContent.delete({ where: { key: smsKey } }).catch(() => null);
-        return NextResponse.json({ error: "Invoice changed. Refresh before texting." }, { status: 409 });
+    const delivery = await notifyInvoice(latest, { payment, channels, manual: true });
+    const smsSent = delivery.sms.status === "sent" || delivery.sms.status === "duplicate";
+    const emailSent = delivery.email.status === "sent" || delivery.email.status === "duplicate";
+    if (smsSent || emailSent) {
+      // sentAt is the FIRST time anything went out, not proof of full payment.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const currentRow = await prisma.siteContent.findUnique({ where: { key } });
+        if (!currentRow) break;
+        const currentInvoice = JSON.parse(currentRow.value) as InvoiceRecord;
+        if (currentInvoice.sentAt) break;
+        const updated = { ...currentInvoice, sentAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        const changed = await prisma.siteContent.updateMany({ where: { key, value: currentRow.value }, data: { value: JSON.stringify(updated) } });
+        if (changed.count === 1) break;
       }
-      const link = `${getPublicSiteUrl()}/invoice/${latest.shareToken}`;
-      const message = paymentReceiptSmsText(latest, link, payment);
-      const delivery = await sendCustomerSmsWithHistory({ to: latest.customerPhone, body: message });
-      if (!delivery.sent || !delivery.sid) {
-        await prisma.siteContent.delete({ where: { key: smsKey } }).catch(() => null);
-        return NextResponse.json({
-          error: "Payment saved, but SMS could not be sent. You can retry, or text it from Invoices.",
-          ...payloadForInvoice(latest),
-        }, { status: 502 });
-      }
-      sent = true;
-      try {
-        await prisma.siteContent.update({ where: { key: smsKey }, data: { value: delivery.sid } });
-        // sentAt is the FIRST text sent, not proof the invoice is fully paid.
-        // Update the sent timestamp using a conditional write so a payment
-        // recorded in a second tab cannot be lost during an SMS request.
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const currentRow = await prisma.siteContent.findUnique({ where: { key } });
-          if (!currentRow) break;
-          const currentInvoice = JSON.parse(currentRow.value) as InvoiceRecord;
-          if (currentInvoice.sentAt) break;
-          const updated = { ...currentInvoice, sentAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-          const changed = await prisma.siteContent.updateMany({
-            where: { key, value: currentRow.value },
-            data: { value: JSON.stringify(updated) },
-          });
-          if (changed.count === 1) break;
-        }
-        const conversation = await ensureBookingConversation(id);
-        await prisma.bookingMessage.upsert({
-          where: { externalSid: delivery.sid },
-          update: {},
-          create: {
-            conversationId: conversation.id, sender: "team",
-            body: `${message}\nReply STOP to opt out or HELP for help.`,
-            channel: "sms", externalSid: delivery.sid,
-          },
-        });
-        await prisma.bookingConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-      } catch (error) {
-        console.error("Payment receipt sent but log update failed:", error);
-      }
-      const current = await getInvoice(identifier);
-      return NextResponse.json({ ...payloadForInvoice(current || latest), smsSent: true });
-    } catch (error) {
-      if (!sent) await prisma.siteContent.delete({ where: { key: smsKey } }).catch(() => null);
-      throw error;
     }
+    const current = await getInvoice(identifier);
+    if (!smsSent && !emailSent) {
+      return NextResponse.json({
+        error: `Payment saved, but the receipt couldn't be delivered (text: ${reasonText(delivery.sms.reason) || delivery.sms.status}; email: ${reasonText(delivery.email.reason) || delivery.email.status}). You can retry from Notifications.`,
+        ...payloadForInvoice(current || latest),
+      }, { status: 502 });
+    }
+    return NextResponse.json({ ...payloadForInvoice(current || latest), smsSent, emailSent, ...(delivery.sms.status === "duplicate" || delivery.email.status === "duplicate" ? { alreadySent: true } : {}) });
   } catch (error) {
     console.error("Booking payment receipt error:", error);
     return NextResponse.json({ error: "Could not create or text the receipt. Check Invoices before retrying." }, { status: 500 });

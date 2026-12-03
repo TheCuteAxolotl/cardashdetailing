@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cleanEmail, recordConsentEvent, SMS_DISCLOSURE_VERSION } from "@/lib/notify/consent";
+import { notifyCustomer } from "@/lib/notify/notify";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, hasStaffPermission, isStaffAccount } from "@/lib/permissions";
 import { notifyQuoteDiscord } from "@/lib/discord-quotes";
-import { normalizePhoneNumber } from "@/lib/twilio-sms";
+import { getPublicSiteUrl, normalizePhoneNumber } from "@/lib/twilio-sms";
 import { ensureGuestQuoteSupport, normalizeEmail } from "@/lib/quote-guest";
 import { getClientIp, hashVisitor } from "@/lib/support-security";
 
@@ -44,8 +46,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Each quote photo must be a JPG, PNG, or WebP image under the upload limit." }, { status: 400 });
   }
   if (!attachments.length) return NextResponse.json({ error: "Add at least one vehicle photo to request a quote." }, { status: 400 });
-  const smsConsent = body.smsConsent === true;
-  if (!smsConsent) return NextResponse.json({ error: "Enable SMS consent so we can text you about your quote." }, { status: 400 });
+  // SMS is optional. Only an explicit tick of the disclosed checkbox counts;
+  // a phone number on its own is never treated as permission to text.
+  const smsConsent = body.smsConsent === true && body.smsDisclosureVersion === SMS_DISCLOSURE_VERSION;
   const phone = String(body.phone || body.guestPhone || "").trim().slice(0, 40);
 
   const guestName = auth ? null : String(body.guestName || "").trim().slice(0, 120);
@@ -74,8 +77,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (smsConsent && !phone) return NextResponse.json({ error: "Enter a mobile number to opt in to SMS updates." }, { status: 400 });
-  if (smsConsent && !normalizePhoneNumber(phone)) return NextResponse.json({ error: "Enter a valid mobile number for SMS updates." }, { status: 400 });
+  // Name, phone and email are required for everyone (signed-in customers too),
+  // so confirmations can always go out by email even without SMS.
+  if (auth) {
+    if (!normalizePhoneNumber(phone)) return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
+    if (!cleanEmail(auth.email)) return NextResponse.json({ error: "Add a valid email address to your account first." }, { status: 400 });
+  }
   if (!message) return NextResponse.json({ error: "Tell us what you want done or what you want quoted." }, { status: 400 });
 
   if (vehicleId) {
@@ -105,6 +112,48 @@ export async function POST(request: NextRequest) {
       },
     }, select,
   });
+
+  const customerPhone = normalizePhoneNumber(phone);
+  const customerEmail = auth?.email || guestEmail || null;
+  const customerName = auth?.name || guestName || "there";
+  try {
+    await recordConsentEvent({
+      phone: customerPhone, email: customerEmail,
+      action: smsConsent ? "opt_in" : "not_selected",
+      source: "website_quote_form",
+      disclosureVersion: smsConsent ? SMS_DISCLOSURE_VERSION : null,
+      ip: getClientIp(request), userAgent: request.headers.get("user-agent"),
+      quoteId: thread.id,
+    });
+  } catch (error) { console.error("Quote consent record failed:", error); }
+
+  try {
+    const site = getPublicSiteUrl();
+    const link = auth ? `${site}/quote?thread=${encodeURIComponent(thread.id)}` : `${site}/register?claimQuoteId=${encodeURIComponent(thread.id)}&email=${encodeURIComponent(customerEmail || "")}`;
+    await notifyCustomer({
+      type: "quote_request_received",
+      key: `quote_request_received:${thread.id}`,
+      customerName, phone: customerPhone, email: customerEmail, quoteId: thread.id,
+      sms: { body: `Car Dash Detailing: We received your quote request${subject ? ` (${subject})` : ""}. We'll review your photos and reply with an exact price soon.` },
+      email_: {
+        subject: "We received your quote request — Car Dash Detailing",
+        content: {
+          preheader: "We're reviewing your photos and will send an exact price soon.",
+          heading: "Quote request received",
+          greeting: `Hi ${customerName.split(" ")[0]},`,
+          intro: "Thanks for sending your vehicle details and photos. We'll review them and reply with an exact price, usually the same day.",
+          rows: [
+            { label: "Request", value: subject },
+            { label: "Vehicle", value: thread.vehicle ? [thread.vehicle.year, thread.vehicle.make, thread.vehicle.model, thread.vehicle.trim].filter(Boolean).join(" ") : guestVehicle || "" },
+            { label: "Service location", value: serviceAddress },
+            { label: "Photos", value: `${attachments.length} attached` },
+          ],
+          button: { label: auth ? "View your quote" : "Track it online", url: link },
+          reference: thread.id.slice(-8).toUpperCase(),
+        },
+      },
+    });
+  } catch (error) { console.error("Quote confirmation notification failed:", error); }
 
   await notifyQuoteDiscord({
         clientIp: getClientIp(request),

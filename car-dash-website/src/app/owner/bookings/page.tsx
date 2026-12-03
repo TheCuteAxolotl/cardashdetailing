@@ -1,6 +1,7 @@
 "use client";
 
 
+import NotifyCustomerDialog from "@/components/NotifyCustomerDialog";
 import { useEffect, useState } from "react";
 import { normalizeBookingTime } from "@/lib/booking-availability";
 import DetailReport from "@/components/DetailReport";
@@ -284,14 +285,15 @@ export default function OwnerBookings() {
       setShowManual(false);
       if (convertingId) {
         setMessage("Booking request confirmed and added to the schedule.");
-      } else if (data.confirmationSms?.status === "sent") {
-        setMessage("Booking saved and confirmation text sent to the customer's number.");
-      } else if (data.confirmationSms?.status === "failed") {
-        setMessage("Booking saved and time blocked, but the confirmation text could not be sent. Check the number and your SMS settings before notifying the customer.");
-      } else if (data.confirmationSms?.reason === "missing_phone") {
-        setMessage("Booking saved and time blocked. No confirmation text was sent because no phone number was entered.");
+      } else if (data.confirmationSms?.reason === "disabled") {
+        setMessage("Booking saved and time blocked. No confirmation was sent.");
       } else {
-        setMessage("Booking saved and time blocked. Automatic confirmation text was turned off.");
+        const text = data.confirmationSms?.status === "sent" ? "texted" : null;
+        const email = data.confirmationEmail?.status === "sent" ? "emailed" : null;
+        const sent = [email, text].filter(Boolean).join(" and ");
+        setMessage(sent
+          ? `Booking saved and confirmation ${sent} to the customer.${!text ? " (No text: the customer hasn't opted in to SMS.)" : ""}`
+          : "Booking saved and time blocked, but no confirmation could be delivered. Call the customer, or check their email address in Notifications.");
       }
       await load();
     } catch {
@@ -355,33 +357,12 @@ export default function OwnerBookings() {
     }
   };
 
-  const sendArrivalUpdate = async (booking: Booking, mode: "on_the_way" | "eta") => {
-    let eta = "";
-    if (mode === "eta") {
-      eta = window.prompt("What time should the customer expect you? Example: 2:30 PM")?.trim() || "";
-      if (!eta) return;
-    }
-
+  const [notifyFor, setNotifyFor] = useState<{ booking: Booking; type: string } | null>(null);
+  const sendArrivalUpdate = (booking: Booking, mode: "on_the_way" | "eta" | "notify") => {
     setMessage("");
-    setArrivalSendingId(booking.id);
-    try {
-      const response = await fetch(`/api/bookings/${booking.id}/arrival`, {
-        method: convertingId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, eta }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setMessage(data.error || "Could not send the arrival text.");
-        return;
-      }
-      setMessage(`Arrival text sent to ${booking.customerName}.`);
-    } catch {
-      setMessage("Could not send the arrival text.");
-    } finally {
-      setArrivalSendingId(null);
-    }
+    setNotifyFor({ booking, type: mode === "notify" ? "booking_confirmed" : "detailer_on_the_way" });
   };
+
 
   const visible = bookings.filter((booking) => filter === "all" || booking.status === filter);
 
@@ -391,6 +372,7 @@ export default function OwnerBookings() {
 
   return (
     <div className="min-h-screen bg-[#07131B] text-white">
+      {notifyFor && <NotifyCustomerDialog booking={notifyFor.booking} initialType={notifyFor.type} onClose={() => setNotifyFor(null)} onSent={(text) => setMessage(text)} />}
       <header className="border-b border-[#27404F] bg-[#0B1822]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-6">
           <div>
@@ -442,10 +424,9 @@ export default function OwnerBookings() {
                 <input type="checkbox" checked={manual.sendConfirmationSms}
                   onChange={(e) => setManual(current => ({ ...current, sendConfirmationSms: e.target.checked }))}
                   className="mt-0.5 h-4 w-4 shrink-0 accent-[#d6b779]" />
-                <span><strong className="block text-sm text-[#f1dfb9]">Automatically send booking confirmation SMS</strong>
-                  When you click Add &amp; Block Time, Car Dash will text the customer the service, appointment date, time, and price.
-                  Keep this on only when the customer provided their number and agreed to receive appointment updates.
-                  Without a phone number, the booking will be saved but no text will be sent.</span>
+                <span><strong className="block text-sm text-[#f1dfb9]">Send the customer a booking confirmation</strong>
+                  Emails the service, date, time and price. It's also texted only if this number has its own SMS opt-in on record
+                  (from a website form or a START reply). Staff can't turn texting on for a customer.</span>
               </label>}
               <label className="text-sm text-white/55">Email<input type="email" className={`${input} mt-2`} value={manual.customerEmail} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerEmail: e.target.value })); }} /></label>
               <OwnerServicePricing
@@ -538,12 +519,12 @@ export default function OwnerBookings() {
                     )}
                   <BookingCertificateButton booking={booking} />
                   <DetailReport booking={booking} />
-                    {["confirmed", "completed"].includes(booking.status) && (booking.customerPhone ? <button type="button" onClick={() => setReceiptBooking(booking)} className="rounded-lg border border-emerald-400/35 bg-emerald-400/12 px-4 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-400/20">Create receipt · SMS</button> : <button type="button" onClick={() => setEditingBooking(booking)} className="rounded-lg border border-amber-400/30 px-4 py-2 text-sm font-semibold text-amber-200">Add phone to send receipt</button>)}
+                    {["confirmed", "completed"].includes(booking.status) && ((booking.customerPhone || booking.customerEmail) ? <button type="button" onClick={() => setReceiptBooking(booking)} className="rounded-lg border border-emerald-400/35 bg-emerald-400/12 px-4 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-400/20">Create receipt</button> : <button type="button" onClick={() => setEditingBooking(booking)} className="rounded-lg border border-amber-400/30 px-4 py-2 text-sm font-semibold text-amber-200">Add phone or email to send receipt</button>)}
 
                     {!canDelete && (
                       <>
-                        <button onClick={() => sendArrivalUpdate(booking, "on_the_way")} disabled={arrivalSendingId === booking.id} className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm font-semibold text-amber-200 disabled:opacity-50">{arrivalSendingId === booking.id ? "Sending…" : "On my way SMS"}</button>
-                        <button onClick={() => sendArrivalUpdate(booking, "eta")} disabled={arrivalSendingId === booking.id} className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 disabled:opacity-50">Send arrival time</button>
+                        <button onClick={() => sendArrivalUpdate(booking, "on_the_way")} disabled={arrivalSendingId === booking.id} className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm font-semibold text-amber-200 disabled:opacity-50">{arrivalSendingId === booking.id ? "Sending…" : "On my way"}</button>
+                        <button onClick={() => sendArrivalUpdate(booking, "notify")} disabled={arrivalSendingId === booking.id} className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 disabled:opacity-50">Notify customer</button>
                       </>
                     )}
                     <button onClick={() => { setConvertingId(booking.id); setManual({...EMPTY_MANUAL,...booking,serviceKey:KEEP_SERVICE_KEY,conditionTags:conditionTagsFromNotes(booking.notes),vehicleTrim:booking.vehicleTrim||"",preferredDate:booking.preferredDate||"",preferredTime:normalizeBookingTime(booking.preferredTime)||"",quotedPrice:booking.quotedPrice==null?"":String(booking.quotedPrice),notes:booking.notes||""}); setShowManual(true); }} disabled={booking.status!=="pending"} className="rounded-lg bg-blue-700 px-4 py-2 text-sm disabled:opacity-40">Convert to booking</button>

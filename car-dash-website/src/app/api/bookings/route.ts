@@ -1,7 +1,8 @@
 import { CONDITION_TAG_IDS, conditionTagLabels } from "@/lib/booking-conditions";
 import { readTeams } from "@/lib/detailer-teams";
 import { ensureBookingReference } from "@/lib/booking-reference";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
+import { cleanEmail, recordConsentEvent, SMS_DISCLOSURE_VERSION } from "@/lib/notify/consent";
+import { notifyBooking } from "@/lib/notify/booking-notices";
 import { discordIpLine } from "@/lib/discord-ip";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -154,8 +155,11 @@ export async function POST(request: NextRequest) {
     const customerNotes = String(form.get("serviceNotes") || "None").trim();
     // Only tags from the known list are saved; they never change the price.
     const conditionTags = parseStringArray(form.get("conditionTags")).filter((tag) => CONDITION_TAG_IDS.includes(tag));
-    const smsConsent = String(form.get("smsConsent") || "false") === "true";
-    if (smsConsent && !normalizePhoneNumber(phone)) return NextResponse.json({ success: false, message: "Enter a valid mobile number to receive SMS updates." }, { status: 400 });
+    // Texts are optional: only a ticked checkbox with the current disclosure
+    // counts. A phone number alone is never consent to automated texts.
+    const smsConsent = String(form.get("smsConsent") || "false") === "true" && String(form.get("smsDisclosureVersion") || "") === SMS_DISCLOSURE_VERSION;
+    if (!normalizePhoneNumber(phone)) return NextResponse.json({ success: false, message: "Enter a valid phone number." }, { status: 400 });
+    if (!cleanEmail(email)) return NextResponse.json({ success: false, message: "Enter a valid email address so we can send your confirmation." }, { status: 400 });
 
     const serviceId = String(form.get("serviceId") || "").trim();
     const quoteThreadId = String(form.get("quoteThreadId") || "").trim();
@@ -388,13 +392,20 @@ export async function POST(request: NextRequest) {
       visitorHash,
     });
 
-    if (smsConsent) {
-      const requested = [preferredDate, preferredTime].filter(Boolean).join(" at ");
-      await sendCustomerSmsWithHistory({
-        to: phone,
-        body: `Car Dash Detailing: We received your booking request for ${serviceName} ($${bookingTotal.toFixed(2)})${requested ? `, requested for ${requested}` : ""}. We will notify you when it is confirmed. Reply to this text with questions or use your booking chat: ${bookingChatUrl}`,
+    try {
+      await recordConsentEvent({
+        phone, email: booking.customerEmail,
+        action: smsConsent ? "opt_in" : "not_selected",
+        source: "website_booking_form",
+        disclosureVersion: smsConsent ? SMS_DISCLOSURE_VERSION : null,
+        ip: getClientIp(request), userAgent: request.headers.get("user-agent"),
+        bookingId: booking.id,
       });
-    }
+    } catch (error) { console.error("Booking consent record failed:", error); }
+
+    // Confirmation by email always, and by text too when the customer opted in.
+    try { await notifyBooking(booking, "booking_request_received"); }
+    catch (error) { console.error("Booking request notification failed:", error); }
 
     return NextResponse.json({ success: true, booking, chatUrl: bookingChatUrl, message: `Booking request submitted with a total of $${bookingTotal.toFixed(2)}. Car Dash will confirm the appointment shortly.` }, { status: 201 });
   } catch (error) {

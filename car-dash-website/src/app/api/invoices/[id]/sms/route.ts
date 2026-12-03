@@ -1,65 +1,65 @@
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
-import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
-import { invoiceSmsText, isInvoiceFullyPaid } from "@/lib/paid-receipt";
-import { ensureBookingConversation } from "@/lib/booking-chat";
-import { prisma } from "@/lib/prisma";
+import { isInvoiceFullyPaid } from "@/lib/paid-receipt";
 import { NextRequest, NextResponse } from "next/server";
 import { getInvoice, saveInvoice } from "@/lib/invoices";
 import { getPublicSiteUrl } from "@/lib/twilio-sms";
+import { invoiceChannels, notifyInvoice } from "@/lib/notify/invoice-notices";
+import { reasonText } from "@/lib/notify/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Channels available for this invoice's customer (shown before sending). */
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (!hasStaffPermission(await getCurrentAccountFromRequest(request), "invoices")) {
+    return NextResponse.json({ error: "Permission required" }, { status: 403 });
+  }
+  const { id } = await context.params;
+  const invoice = await getInvoice(id);
+  if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+  return NextResponse.json({ channels: await invoiceChannels(invoice) }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+/**
+ * Send an invoice by email and/or text. (The path keeps its old name so
+ * existing buttons keep working.) Texts go only with the customer's recorded
+ * consent; email is always offered for invoices.
+ */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    if (!(hasStaffPermission(await getCurrentAccountFromRequest(request), "invoices"))) {
-      return NextResponse.json({ error: "Permission required" }, { status: 403 });
-    }
+    const auth = await getCurrentAccountFromRequest(request);
+    if (!hasStaffPermission(auth, "invoices")) return NextResponse.json({ error: "Permission required" }, { status: 403 });
 
     const { id } = await context.params;
     const invoice = await getInvoice(id);
     if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
-    if (invoice.status === "void") {
-      return NextResponse.json({ error: "Cannot text a void invoice." }, { status: 409 });
-    }
-    if (!invoice.customerPhone) {
-      return NextResponse.json({ error: "Add a customer phone number first" }, { status: 400 });
+    if (invoice.status === "void") return NextResponse.json({ error: "Cannot send a void invoice." }, { status: 409 });
+    if (!invoice.customerPhone && !invoice.customerEmail) {
+      return NextResponse.json({ error: "Add a customer email or phone number first" }, { status: 400 });
     }
 
     const body = await request.json().catch(() => ({}));
     const link = `${getPublicSiteUrl()}/invoice/${invoice.shareToken}`;
-    const message = String(body?.message || invoiceSmsText(invoice, link)).trim().slice(0, 1200);
+    const channels = Array.isArray(body?.channels) ? body.channels.filter((c: unknown) => c === "sms" || c === "email") : undefined;
+    const requestId = String(body?.requestId || `${Date.now()}`).replace(/[^a-zA-Z0-9-]/g, "").slice(0, 60);
+    const custom = String(body?.message || "").trim().slice(0, 1200);
 
-    const result = await sendCustomerSmsWithHistory({ to: invoice.customerPhone, body: message });
-    if (!result.sent) {
-      return NextResponse.json({ error: `SMS could not be sent (${result.reason})` }, { status: 502 });
+    const result = await notifyInvoice(invoice, { channels, manual: true, actorId: auth?.id || null, requestId, smsBody: custom || undefined });
+    const smsSent = result.sms.status === "sent";
+    const emailSent = result.email.status === "sent";
+    if (!smsSent && !emailSent) {
+      return NextResponse.json({ error: `Invoice not delivered. Text: ${reasonText(result.sms.reason) || result.sms.status}. Email: ${reasonText(result.email.reason) || result.email.status}.` }, { status: 502 });
     }
 
-    // Link booking-origin receipts to their existing appointment chat too.
-    // The unified phone inbox deduplicates the Twilio SID if it appears in both.
-    if (invoice.source?.startsWith("booking-paid:") && result.sid) {
-      try {
-        const bookingId = invoice.source.slice("booking-paid:".length);
-        const conversation = await ensureBookingConversation(bookingId);
-        await prisma.bookingMessage.upsert({
-          where: { externalSid: result.sid },
-          update: {},
-          create: { conversationId: conversation.id, sender: "team", body: `${message}\nReply STOP to opt out or HELP for help.`, channel: "sms", externalSid: result.sid },
-        });
-        await prisma.bookingConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-      } catch (error) { console.error("Could not add invoice SMS to booking conversation:", error); }
-    }
-
-    const now = new Date().toISOString();
     const saved = await saveInvoice({
       ...invoice,
-      sentAt: invoice.sentAt || now,
+      sentAt: invoice.sentAt || new Date().toISOString(),
       status: invoice.status === "draft" ? "sent" : invoice.status,
     });
-
-    return NextResponse.json({ ok: true, sid: result.sid, invoice: saved, link, receipt: isInvoiceFullyPaid(saved) });
+    return NextResponse.json({ ok: true, smsSent, emailSent, sid: result.sms.id, invoice: saved, link, receipt: isInvoiceFullyPaid(saved),
+      message: `Sent by ${[emailSent && "email", smsSent && "text"].filter(Boolean).join(" and ")}.` });
   } catch (error) {
-    console.error("Invoice SMS error:", error);
-    return NextResponse.json({ error: "Could not send invoice SMS" }, { status: 500 });
+    console.error("Invoice send error:", error);
+    return NextResponse.json({ error: "Could not send the invoice" }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/terms-and-conditions',
 });
 
-const effectiveDate = "October 6, 2026";
+const effectiveDate = "December 3, 2026";
 
 export default function TermsAndConditionsPage() {
   return (
@@ -90,9 +90,11 @@ export default function TermsAndConditionsPage() {
             <h2 className="text-xl font-semibold text-white">SMS terms</h2>
             <p className="mt-3">
               SMS is optional. If you check the SMS consent box on our website, you agree to receive transactional and customer-care
-              text messages from Car Dash Detailing regarding quotes, bookings, appointment updates, reminders, and related service
-              communications. Message frequency varies. Message and data rates may apply. Consent to SMS is not a condition of
-              purchase. Reply STOP to opt out or HELP for help. Wireless carriers are not liable for delayed or undelivered messages.
+              text messages from Car Dash Detailing regarding your quote requests, appointments, appointment reminders, service
+              updates, and payment confirmations. Message frequency varies. Message and data rates may apply. Consent to SMS is not a
+              condition of purchasing or requesting services. Reply STOP to opt out or HELP for assistance. Wireless carriers are not
+              liable for delayed or undelivered messages. If you don&apos;t opt in, or you opt out, we&apos;ll send booking confirmations,
+              appointment reminders, and important service updates to your email address instead.
             </p>
             <p className="mt-3">
               For information about how we handle your information, see our{" "}

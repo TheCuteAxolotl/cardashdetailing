@@ -1,5 +1,6 @@
 "use client";
 
+import SmsConsentField, { SMS_DISCLOSURE_VERSION } from "@/components/SmsConsentField";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_PRICING_PAGES,
@@ -560,6 +561,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     try {
       const body = new FormData();
       Object.entries(form).forEach(([key, value]) => body.append(key, Array.isArray(value) ? JSON.stringify(value) : String(value)));
+      if (form.smsConsent) body.append("smsDisclosureVersion", SMS_DISCLOSURE_VERSION);
       body.append("displayedBookingTotal", String(bookingTotal));
       body.append("discountCode", appliedDiscount?.code || "");
       body.append("attachments", JSON.stringify(bookingPhotos));
@@ -792,7 +794,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm text-white/55">Name<input className={input} value={form.name} onChange={(event) => set("name", event.target.value)} required /></label>
-          <label className="text-sm text-white/55">Phone<input className={input} value={form.phone} onChange={(event) => set("phone", event.target.value)} required /></label>
+          <label className="text-sm text-white/55">Phone<input type="tel" autoComplete="tel" className={input} value={form.phone} onChange={(event) => set("phone", event.target.value)} required /></label>
           <label className="text-sm text-white/55 sm:col-span-2">Email<input type="email" className={input} value={form.email} onChange={(event) => set("email", event.target.value)} required /></label>
         </div>
 
@@ -849,7 +851,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
         <label className="flex items-start gap-3 text-sm leading-6 text-white/50"><input type="checkbox" checked={form.policyAgreed} onChange={(event) => set("policyAgreed", event.target.checked)} className="mt-1" /><span>I understand this is a booking request at the total shown, and Car Dash will confirm availability. I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="text-[#d6b779]">Terms and Conditions</a> and acknowledge the <a href="/privacy-policy" target="_blank" rel="noreferrer" className="text-[#d6b779]">Privacy Policy</a>.</span></label>
 
         {needsOdorQuote && <div className="rounded-xl border border-amber-300/25 bg-amber-400/10 p-4 text-sm text-amber-100">Severe odor restoration starts at $199 and requires an inspection and custom price before scheduling. <a href="/quote" className="font-semibold underline">Request a quote</a>.</div>}
-        <div className="booking-option-panel border border-white/10 bg-white/[.02] p-4"><label className="flex items-start gap-3 text-sm leading-6 text-white/52"><input type="checkbox" checked={form.smsConsent} onChange={(event) => set("smsConsent", event.target.checked)} className="mt-1" /><span><strong className="font-semibold text-white/80">Yes, text me my booking confirmation and appointment updates — no spam or promotional messages.</strong> Car Dash Detailing will only text you about your quote, scheduling, appointment updates, or other messages directly related to your service. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of purchase.</span></label><p className="mt-3 pl-6 text-xs leading-5 text-white/32">See our <a href="/privacy-policy" target="_blank" rel="noreferrer" className="text-[#d6b779]">Privacy Policy</a> and <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="text-[#d6b779]">Terms and Conditions</a>.</p></div>
+        <SmsConsentField className="booking-option-panel" checked={form.smsConsent} onChange={(value) => set("smsConsent", value)} />
       </section>
 
 

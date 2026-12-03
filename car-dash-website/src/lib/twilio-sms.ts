@@ -270,11 +270,22 @@ export async function sendTransactionalSms(input: {
   body: string;
   includeOptOutLine?: boolean;
   mediaUrls?: string[];
+  /** Only for sign-in verification codes the customer just requested. */
+  verificationCode?: boolean;
 }) {
   const normalized = normalizePhoneNumber(input.to);
   if (!normalized) {
     console.warn("Twilio SMS skipped: invalid phone number.");
     return { sent: false, reason: "invalid_phone" as const };
+  }
+
+  // Hard stop for every outgoing text: a number that replied STOP (or that the
+  // carrier reports as unsubscribed) is never texted, from any screen or job.
+  if (!input.verificationCode) {
+    const { phoneHasOptedOut } = await import("@/lib/notify/consent");
+    if (await phoneHasOptedOut(normalized)) {
+      return { sent: false, reason: "opted_out" as const };
+    }
   }
 
   const twilioClient = getClient();
@@ -296,6 +307,15 @@ export async function sendTransactionalSms(input: {
     return { sent: true, sid: message.sid };
   } catch (error) {
     console.error("Twilio SMS send failed:", error);
+    // 21610: the recipient replied STOP at the carrier level. Record it so the
+    // site shows the opt-out and stops trying, even if our webhook missed it.
+    if (Number((error as { code?: number })?.code) === 21610) {
+      try {
+        const { recordConsentEvent } = await import("@/lib/notify/consent");
+        await recordConsentEvent({ phone: normalized, action: "opt_out", source: "provider_unsubscribed", note: "Twilio error 21610" });
+      } catch (recordError) { console.error("Could not record carrier opt-out:", recordError); }
+      return { sent: false, reason: "unsubscribed" as const };
+    }
     return { sent: false, reason: "twilio_error" as const };
   }
 }
