@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 export const metadata: Metadata = pageMetadata({
   title: "Mobile Detailing in South Elgin, IL",
   description:
-    "See Car Dash Detailing prices, choose a mobile detailing service, and book an available appointment in South Elgin and nearby suburbs.",
+    "Premium mobile detailing in South Elgin, IL: deep carpet and upholstery shampooing, stain extraction, pet hair and odor removal, and exterior wash and wax.",
   path: "/",
   keywords: [
     "mobile detailing South Elgin",
@@ -18,6 +18,9 @@ export const metadata: Metadata = pageMetadata({
     "interior detailing South Elgin",
     "exterior detailing South Elgin",
     "book mobile detailing South Elgin",
+    "car carpet and upholstery shampooing South Elgin",
+    "car stain extraction and pet hair removal South Elgin",
+    "mobile car wash and wax South Elgin",
   ],
 });
 
