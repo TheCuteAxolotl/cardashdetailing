@@ -200,6 +200,9 @@ export function summarize(result: NotifyResult) {
   const sms = result.sms.status === "sent" ? "text sent"
     : result.sms.status === "failed" ? "text failed"
     : result.sms.status === "duplicate" ? "text already sent"
+    : result.sms.reason === "not_requested" ? "text not selected"
+    : result.sms.reason === "opted_out" ? "no text (customer replied STOP)"
+    : result.sms.reason === "invalid_phone" ? "no text (no mobile number)"
     : "no text (customer hasn't agreed to texts)";
   return `${email} · ${sms}.`;
 }

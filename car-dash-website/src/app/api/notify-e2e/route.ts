@@ -43,6 +43,16 @@ async function findInMailbox(messageId: string) {
 export async function GET(request: NextRequest) {
   if (!authorized(request)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const p = request.nextUrl.searchParams;
+  if (p.get("scenario") === "scan") {
+    // Read-only: process any delivery reports now and show recent team-message email states.
+    const reports = await processEmailBounces({ force: true }).catch((e) => ({ error: String(e) }));
+    const mailerDaemon = await withMailbox("inbox", async (client) => {
+      const ids = await client.search({ from: "mailer-daemon", since: new Date(Date.now() - 86400_000) }, { uid: true });
+      return (ids || []).length;
+    }).catch((e) => String(e));
+    const rows = await prisma.$queryRaw<unknown[]>`SELECT "recipient","status","delivery","deliveryDetail","attempts","createdAt" FROM "NotificationLog" WHERE "type"='team_message' AND "channel"='email' ORDER BY "createdAt" DESC LIMIT 5`;
+    return NextResponse.json({ reports, mailerDaemonLast24h: mailerDaemon, rows }, { headers: { "Cache-Control": "no-store" } });
+  }
   const scenario = p.get("scenario") === "sms" ? "sms" : "no_sms";
   const stamp = Date.now().toString(36);
   const email = `${BUSINESS_GMAIL.replace("@", `+e2e-${scenario}-${stamp}@`)}`;
