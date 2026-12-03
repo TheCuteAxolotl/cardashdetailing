@@ -15,6 +15,10 @@ import {
   BookingAvailabilityConfig,
   BookingDayKey,
   DEFAULT_BOOKING_AVAILABILITY,
+  MIDWEEK_DAYS,
+  MIDWEEK_OPEN_FROM,
+  MIDWEEK_HOURS,
+  formatBookingTime,
   parseBookingAvailabilityConfig,
 } from "@/lib/booking-availability";
 
@@ -263,6 +267,7 @@ export default function BookingSettingsPage() {
                         <div>
                           <h3 className="font-semibold">{DAY_LABELS[day]}</h3>
                           <p className="mt-1 text-xs text-white/35">{dayConfig.enabled ? `${dayConfig.slots.length} bookable time${dayConfig.slots.length === 1 ? "" : "s"}` : "Not available"}</p>
+                          {MIDWEEK_DAYS.includes(day) && <p className="mt-1 text-[11px] text-[#d6b779]/80">Opens {new Date(MIDWEEK_OPEN_FROM + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · every service must finish by {formatBookingTime(MIDWEEK_HOURS.end)}</p>}
                         </div>
                         <label className="flex items-center gap-2 text-sm text-white/60">
                           <input type="checkbox" checked={dayConfig.enabled} onChange={(e) => updateWeeklyDay(day, { enabled: e.target.checked })} /> Available

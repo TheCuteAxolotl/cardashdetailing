@@ -28,10 +28,20 @@ export type BookingAvailabilityConfig = {
   timezone: string;
   weekly: Record<BookingDayKey, BookingDayAvailability>;
   overrides: BookingDateOverride[];
+  /** 2 = Monday–Wednesday hours added (opening December 17, 2026). */
+  scheduleVersion?: number;
 };
 
+/** Monday–Wednesday open permanently from this date (America/Chicago), 6:00 AM–4:00 PM. */
+export const MIDWEEK_OPEN_FROM = "2026-12-17";
+export const MIDWEEK_DAYS: BookingDayKey[] = ["monday", "tuesday", "wednesday"];
+export const MIDWEEK_HOURS = { start: "06:00", end: "16:00" };
+export const BOOKING_SCHEDULE_VERSION = 2;
+/** Public online booking is closed on these dates (inclusive). Owner/staff manual bookings are still allowed. */
+export const PUBLIC_BLACKOUT = { from: "2026-12-01", to: "2026-12-16" };
+
 export const DEFAULT_BOOKING_HOURS: Record<BookingDayKey, {start:string;end:string}|null> = {
- sunday:{start:"06:00",end:"15:30"},monday:null,tuesday:null,wednesday:null,
+ sunday:{start:"06:00",end:"15:30"},monday:MIDWEEK_HOURS,tuesday:MIDWEEK_HOURS,wednesday:MIDWEEK_HOURS,
  thursday:{start:"08:00",end:"17:00"},friday:{start:"08:00",end:"17:00"},saturday:{start:"08:00",end:"17:00"},
 };
 export function slotsInRange(start:string,end:string,step=30){
@@ -44,14 +54,15 @@ export const DEFAULT_BOOKING_AVAILABILITY: BookingAvailabilityConfig = {
   timezone: "America/Chicago",
   weekly: {
     sunday: { enabled: true, slots: slotsInRange("06:00","15:30") },
-    monday: { enabled: false, slots: [] },
-    tuesday: { enabled: false, slots: [] },
-    wednesday: { enabled: false, slots: [] },
+    monday: { enabled: true, slots: slotsInRange(MIDWEEK_HOURS.start, MIDWEEK_HOURS.end) },
+    tuesday: { enabled: true, slots: slotsInRange(MIDWEEK_HOURS.start, MIDWEEK_HOURS.end) },
+    wednesday: { enabled: true, slots: slotsInRange(MIDWEEK_HOURS.start, MIDWEEK_HOURS.end) },
     thursday: { enabled: true, slots: [...DEFAULT_SLOT_VALUES] },
     friday: { enabled: true, slots: [...DEFAULT_SLOT_VALUES] },
     saturday: { enabled: true, slots: [...DEFAULT_SLOT_VALUES] },
   },
   overrides: [],
+  scheduleVersion: 2,
 };
 
 export function isDateString(value: string) {
@@ -125,6 +136,17 @@ export function parseBookingAvailabilityConfig(value: unknown): BookingAvailabil
     };
   }
 
+  // One-time migration: schedules saved before Monday–Wednesday opened had those days
+  // switched off. Turn them on with 6 AM–4 PM; after the owner saves (version 2) their
+  // own Monday–Wednesday choices are kept as-is.
+  if (Number(source.scheduleVersion || 0) < BOOKING_SCHEDULE_VERSION) {
+    for (const day of MIDWEEK_DAYS) {
+      if (!weekly[day].enabled || weekly[day].slots.length === 0) {
+        weekly[day] = { enabled: true, slots: slotsInRange(MIDWEEK_HOURS.start, MIDWEEK_HOURS.end) };
+      }
+    }
+  }
+
   const overrides = Array.isArray(source.overrides)
     ? source.overrides
         .map((item): BookingDateOverride | null => {
@@ -149,6 +171,7 @@ export function parseBookingAvailabilityConfig(value: unknown): BookingAvailabil
       : DEFAULT_BOOKING_AVAILABILITY.timezone,
     weekly,
     overrides,
+    scheduleVersion: BOOKING_SCHEDULE_VERSION,
   };
 }
 
@@ -159,14 +182,22 @@ export function dayKeyForDate(date: string): BookingDayKey | null {
   return BOOKING_DAY_KEYS[index] || null;
 }
 
+export function isPublicBlackoutDate(date: string) {
+  return date >= PUBLIC_BLACKOUT.from && date <= PUBLIC_BLACKOUT.to;
+}
+
+/** Public bookable start times for a date. Order of precedence:
+ * 1. fixed public blackout (Dec 1–16) → closed
+ * 2. owner's date-specific override (closed day or special hours)
+ * 3. recurring weekly hours (Mon–Wed only from MIDWEEK_OPEN_FROM). */
 export function configuredSlotsForDate(config: BookingAvailabilityConfig, date: string): string[] {
-  // Temporary fully booked period, inclusive; shared by calendar and booking validation.
-  if (date >= "2026-12-01" && date <= "2026-12-16") return [];
+  if (isPublicBlackoutDate(date)) return [];
   const override = config.overrides.find((item) => item.date === date);
   if (override) return override.closed ? [] : [...override.slots];
 
   const day = dayKeyForDate(date);
   if (!day) return [];
+  if (MIDWEEK_DAYS.includes(day) && date < MIDWEEK_OPEN_FROM) return [];
   const weeklyDay = config.weekly[day];
   return weeklyDay.enabled ? [...weeklyDay.slots] : [];
 }
@@ -179,6 +210,19 @@ export function isConfiguredBookingSlot(
   const normalized = normalizeBookingTime(time);
   if (!normalized) return false;
   return configuredSlotsForDate(config, date).includes(normalized);
+}
+
+/** Time the whole service must be finished by, in minutes, for public booking.
+ * Monday–Wednesday: 4:00 PM hard close. Sunday/Thu–Sat keep their existing rule
+ * (latest start + duration). A special-hours override on Mon–Wed ends 30 minutes after its last slot. */
+export function closeMinutesForDate(config: BookingAvailabilityConfig, date: string, duration: number) {
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const slots = configuredSlotsForDate(config, date);
+  const overridden = config.overrides.some((item) => item.date === date);
+  const day = dayKeyForDate(date);
+  if (!overridden && day && MIDWEEK_DAYS.includes(day)) return toMin(MIDWEEK_HOURS.end);
+  const latest = latestStartForDate(date);
+  return latest ? toMin(latest) + duration : Math.max(0, ...slots.map(toMin)) + 30;
 }
 
 /** Latest allowed start time; appointments may finish after the advertised last start. */

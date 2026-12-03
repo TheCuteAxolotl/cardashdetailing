@@ -9,7 +9,7 @@ import {
 } from "@/lib/booking-availability";
 
 import { savedDuration, timeMinutes } from "@/lib/booking-duration";
-import { configuredSlotsForDate, latestStartForDate, isStartInPast } from "@/lib/booking-availability";
+import { latestStartForDate, isStartInPast, closeMinutesForDate } from "@/lib/booking-availability";
 
 const ACTIVE_STATUSES = ["pending", "confirmed"];
 
@@ -54,10 +54,9 @@ async function slotIsPubliclyConfigured(tx:Prisma.TransactionClient,date:string,
  const row=await tx.siteContent.findUnique({where:{key:BOOKING_AVAILABILITY_KEY}});
  const config=parseBookingAvailabilityConfig(row?.value);
  if(isStartInPast(date,time,config.timezone)||!isConfiguredBookingSlot(config,date,time))return false;
- const slots=configuredSlotsForDate(config,date);
  const latest=latestStartForDate(date);
  if(latest&&(timeMinutes(time)??9999)>timeMinutes(latest)!)return false;
- const close=latest?timeMinutes(latest)!+duration:Math.max(0,...slots.map(s=>timeMinutes(s)??0))+30;
+ const close=closeMinutesForDate(config,date,duration);
  return (timeMinutes(time)??9999)+duration<=close;
 }
 

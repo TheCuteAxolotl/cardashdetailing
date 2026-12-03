@@ -10,7 +10,11 @@ import {
 } from "@/lib/booking-availability";
 
 import { timeMinutes, savedDuration, fitsWithoutOverlap } from "@/lib/booking-duration";
-import { latestStartForDate, isStartInPast } from "@/lib/booking-availability";
+import { latestStartForDate, isStartInPast, closeMinutesForDate } from "@/lib/booking-availability";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 function dateInTimeZone(timezone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -39,7 +43,7 @@ export async function GET(request: NextRequest) {
   const availableFor=(date:string,bookings:{preferredTime:string|null;serviceName:string;notes:string|null}[])=>{
     const slots=configuredSlotsForDate(config,date);
     const latest=latestStartForDate(date);
-    const close=latest?timeMinutes(latest)!+duration:Math.max(0,...slots.map(s=>timeMinutes(s)??0))+30;
+    const close=closeMinutesForDate(config,date,duration);
     const busy=bookings.map(b=>({start:timeMinutes(b.preferredTime||"")??-1000,duration:savedDuration(b.notes,b.serviceName)}));
     return slots.filter(slot=>(!latest || (timeMinutes(slot)??9999)<=timeMinutes(latest)!) && !isStartInPast(date,slot,config.timezone) && fitsWithoutOverlap(timeMinutes(slot)??9999,duration,busy,close));
   };
@@ -79,7 +83,7 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    return NextResponse.json({ month, today, days });
+    return NextResponse.json({ month, today, days }, { headers: NO_STORE });
   }
 
   if (!isDateString(date)) return NextResponse.json({ slots: [], closed: true, today });
@@ -101,5 +105,5 @@ export async function GET(request: NextRequest) {
     closed: configured.length === 0,
     slots: open.map(formatBookingTime),
     pastSlots: pastSlots.map(formatBookingTime),
-  });
+  }, { headers: NO_STORE });
 }
