@@ -8,9 +8,29 @@ import { isPhotoOnlyMediaCategory } from "@/lib/media-placements";
 const MAX_IMAGE_DATA_URL_CHARS = 1_600_000;
 const MAX_VIDEO_DATA_URL_CHARS = 3_600_000;
 
+type SummaryRow = { id: string; title: string; category: string; createdAt: Date; url: string };
+
+// Lightweight list for the owner media page: never sends the stored photo data,
+// only a link that serves each photo as a cached image file.
+async function mediaSummary() {
+  const rows = await prisma.$queryRaw<SummaryRow[]>`
+    SELECT id, title, category, "createdAt",
+      CASE WHEN left(url, 5) = 'data:' THEN left(url, 16) ELSE url END AS url
+    FROM "GalleryImage"
+    ORDER BY "createdAt" DESC`;
+  return rows.map((row) => ({
+    ...row,
+    url: row.url.startsWith("data:") ? `/api/images/${row.id}/file` : row.url,
+    stored: row.url.startsWith("data:video") ? "video-data" : undefined,
+  }));
+}
+
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
+    if (params.get("summary") === "1") {
+      return NextResponse.json(await mediaSummary(), { headers: { "Cache-Control": "no-store" } });
+    }
     const categories = params
       .getAll("category")
       .map((value) => value.trim())
@@ -92,8 +112,13 @@ export async function POST(request: NextRequest) {
     const isVideoData = mediaUrl.startsWith("data:video/");
     const mediaKind = getMediaKind(mediaUrl);
     const isExternalMedia = /^https?:\/\//i.test(mediaUrl) && mediaKind !== "image";
+    let isStoredPhoto = false;
+    try {
+      const host = new URL(mediaUrl).hostname;
+      isStoredPhoto = mediaUrl.startsWith("https://") && host.endsWith(".public.blob.vercel-storage.com") && mediaKind === "image";
+    } catch {}
 
-    if (!isImageData && !isVideoData && !isExternalMedia) {
+    if (!isImageData && !isVideoData && !isExternalMedia && !isStoredPhoto) {
       return NextResponse.json(
         { error: "Upload a photo/video, or use a YouTube, Vimeo, Instagram, or direct video link" },
         { status: 400 }

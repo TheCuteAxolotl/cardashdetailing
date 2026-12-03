@@ -1593,3 +1593,65 @@ img { display: block; }
 }
 .mobile-menu-panel .mm-secondary:hover { border-color: rgba(214,183,121,.6) !important; }
 .mobile-menu-panel :is(.mm-tile,.mm-row,.mm-sub-link,.mm-primary,.mm-secondary,.mm-quote):focus-visible { outline: 2px solid #d6b779; outline-offset: 2px; }
+
+/* ---- Owner Photos & media page ---- */
+.cd-media .cd-step { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d6b779; color: #171411; font-size: 12px; font-weight: 800; flex-shrink: 0; }
+.cd-media .cd-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cd-media .cd-chips::-webkit-scrollbar { display: none; }
+.cd-media .cd-chip {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: rgba(244,239,229,.82);
+  font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.cd-media .cd-chip:hover { border-color: rgba(214,183,121,.5); }
+.cd-media .cd-chip[aria-selected="true"] { background: #d6b779; border-color: #d6b779; color: #171411; }
+.cd-media .cd-chip-dot { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 10.5px; font-weight: 700; }
+.cd-media .cd-chip[aria-selected="true"] .cd-chip-dot { background: rgba(23,20,17,.16); }
+.cd-media .cd-spot {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; text-align: left;
+  border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); color: inherit;
+  transition: border-color .2s ease, background .2s ease, transform .15s ease;
+}
+.cd-media .cd-spot:hover { border-color: rgba(255,255,255,.24); }
+.cd-media .cd-spot:active { transform: scale(.99); }
+.cd-media .cd-spot[aria-pressed="true"] { border-color: #d6b779; background: rgba(214,183,121,.1); box-shadow: 0 0 0 1px #d6b779 inset; }
+.cd-media .cd-spot:focus-visible, .cd-media .cd-chip:focus-visible, .cd-media .cd-drop:focus-visible { outline: 2px solid #d6b779; outline-offset: 2px; }
+.cd-media .cd-spot-thumb { flex-shrink: 0; display: grid; place-items: center; width: 56px; height: 44px; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.06); color: rgba(244,239,229,.4); }
+.cd-media .cd-spot-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cd-media .cd-count { flex-shrink: 0; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.07); color: rgba(244,239,229,.6); }
+.cd-media .cd-count.is-full { background: rgba(120,190,140,.16); color: #b9e2c4; }
+.cd-media .cd-count.is-empty { background: rgba(214,160,90,.16); color: #f0cf9f; }
+.cd-media .cd-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08); }
+.cd-media .cd-seg button { min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: rgba(244,239,229,.7); background: transparent; white-space: nowrap; }
+.cd-media .cd-seg button[aria-selected="true"] { background: rgba(255,255,255,.12); color: #f8f3ea; }
+.cd-media .cd-seg-sm button { min-height: 32px; font-size: 12px; }
+.cd-media .cd-drop {
+  width: 100%; display: grid; justify-items: center; gap: 6px; padding: 26px 16px; border-radius: 16px; text-align: center;
+  border: 1.5px dashed rgba(214,183,121,.5); background: rgba(214,183,121,.06); color: #f4efe5;
+  transition: background .2s ease, border-color .2s ease;
+}
+.cd-media .cd-drop svg { color: #d6b779; }
+.cd-media .cd-drop:hover, .cd-media .cd-drop.is-drag { background: rgba(214,183,121,.12); border-color: #d6b779; }
+.cd-media .cd-drop:disabled { opacity: .5; }
+.cd-media .cd-bar { display: block; height: 4px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.cd-media .cd-bar > span { display: block; height: 100%; background: #d6b779; border-radius: inherit; transition: width .25s ease; }
+.cd-media .cd-queue { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; }
+.cd-media .cd-queue li { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.cd-media .cd-queue img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.cd-media .cd-q-state { flex-shrink: 0; min-width: 34px; text-align: right; font-size: 11px; font-weight: 700; color: rgba(244,239,229,.6); font-variant-numeric: tabular-nums; }
+.cd-media .cd-queue li[data-status="done"] .cd-q-state { color: #9fd8ae; font-size: 15px; }
+.cd-media .cd-queue li[data-status="done"] .cd-bar > span { background: #7cc48f; }
+.cd-media .cd-queue li[data-status="error"] .cd-q-state { color: #f3a39a; }
+.cd-media .cd-skel { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size: 200% 100%; animation: cdSkel 1.2s ease-in-out infinite; }
+@keyframes cdSkel { to { background-position: -200% 0; } }
+/* Frosted glass theme: ice-blue accent instead of gold */
+.owner-app[data-appearance="glass"] .cd-media .cd-step,
+.owner-app[data-appearance="glass"] .cd-media .cd-chip[aria-selected="true"] { background: #b9d6ff; border-color: #b9d6ff; color: #0d1726; }
+.owner-app[data-appearance="glass"] .cd-media .cd-spot[aria-pressed="true"] { border-color: #b9d6ff; background: rgba(185,214,255,.1); box-shadow: 0 0 0 1px #b9d6ff inset; }
+.owner-app[data-appearance="glass"] .cd-media .cd-drop { border-color: rgba(185,214,255,.45); background: rgba(185,214,255,.06); }
+.owner-app[data-appearance="glass"] .cd-media .cd-drop svg { color: #b9d6ff; }
+.owner-app[data-appearance="glass"] .cd-media .cd-bar > span { background: #b9d6ff; }
+@media (prefers-reduced-motion: reduce) { .cd-media .cd-skel { animation: none; } }
+.owner-app[data-appearance="glass"] .cd-media,
+.owner-app[data-appearance="glass"] .cd-media > header { background: transparent !important; }
+@media (min-width: 1024px) { .cd-media .cd-chips { flex-wrap: wrap; overflow: visible; } }
