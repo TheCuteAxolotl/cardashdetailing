@@ -97,7 +97,11 @@ export async function notifyBooking(booking: Booking, type: BookingNoticeType, o
       heading = options.manual ? "Your appointment is coming up" : "See you in about 2 hours";
       intro = "Just a quick reminder about your upcoming detail.";
       note = "Please remove personal valuables and make sure the vehicle is accessible.";
-      stillValid = statusIs("confirmed");
+      // Automatic reminders also respect the per-appointment "reminders off" switch.
+      stillValid = options.manual ? statusIs("confirmed") : async () => {
+        if (!(await statusIs("confirmed")())) return false;
+        return !(await prisma.siteContent.findUnique({ where: { key: `booking-reminders-off:${booking.id}` }, select: { key: true } }));
+      };
       break;
     }
     case "appointment_rescheduled":

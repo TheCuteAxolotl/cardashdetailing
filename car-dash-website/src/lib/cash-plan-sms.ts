@@ -1,6 +1,6 @@
 import {syncPlanBookings} from "@/lib/cash-bookings";
 import {prisma} from "@/lib/prisma";
-import {notifyCustomer} from "@/lib/notify/notify";
+import {isTemporary,notifyCustomer} from "@/lib/notify/notify";
 import {bookingPhoneWasReleased} from "@/lib/phone-release";
 import {chicagoDay,nextPlanService,prettyDay,type CashPlan} from "@/lib/cash-maintenance";
 export const cashPrefix="owner:cash-maintenance:";
@@ -26,14 +26,26 @@ export async function notifyPlan(plan:CashPlan,kind:Kind,date:string){
   if(!current||current.ended||current.pausedAt||current.skipped?.includes(date.slice(0,7))||current.schedule?.enabledAt!==schedule.enabledAt||await bookingPhoneWasReleased(schedule.phone,schedule.enabledAt)){
     await prisma.siteContent.update({where:{key},data:{value:"suppressed"}});return "suppressed";
   }
+  // The month's plan booking decides: if it was canceled (e.g. replaced by a booking made
+  // by hand, or a duplicate) or its reminders were switched off, the plan reminder is not
+  // sent — the real appointment gets its own reminder instead.
+  if(kind==="reminder"){
+    const bookingId="monthly-"+plan.id+"-"+date.slice(0,7);
+    const booking=await prisma.booking.findUnique({where:{id:bookingId},select:{status:true}});
+    const off=await prisma.siteContent.findUnique({where:{key:"booking-reminders-off:"+bookingId},select:{key:true}});
+    if(!booking||booking.status==="cancelled"||off){
+      await prisma.siteContent.update({where:{key},data:{value:off?"reminders_off":"superseded"}});return off?"reminders_off":"superseded";
+    }
+  }
   const amount=(plan.cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"});
   const body=kind==="activation"
     ? "Hi "+plan.customer+", your Car Dash Detailing monthly plan is active at "+amount+" per month, payable in cash. Your next detail is "+prettyDay(date)+"."
     : "Hi "+plan.customer+", a reminder from Car Dash Detailing: your monthly detail is "+prettyDay(date)+". Your plan is "+amount+" per month, payable in cash.";
   // Text only with the customer's own SMS consent; email either way.
   const user=current.userId?await prisma.user.findUnique({where:{id:current.userId},select:{email:true}}):null;
+  const planBooking=user?.email?null:await prisma.booking.findFirst({where:{id:{startsWith:"monthly-"+plan.id+"-"},customerEmail:{not:""}},select:{customerEmail:true}});
   const result=await notifyCustomer({
-    type:"recurring_reminder",key,customerName:plan.customer,phone:schedule.phone,email:user?.email||null,
+    type:"recurring_reminder",key,customerName:plan.customer,phone:schedule.phone,email:user?.email||planBooking?.customerEmail||null,
     sms:{body},
     email_:{subject:kind==="activation"?"Your Car Dash monthly plan is active":"Reminder: your monthly Car Dash detail",content:{
       preheader:"Your next monthly detail is "+prettyDay(date)+".",
@@ -44,7 +56,10 @@ export async function notifyPlan(plan:CashPlan,kind:Kind,date:string){
     }},
   });
   const delivered=result.sms.status==="sent"||result.email.status==="sent"||result.sms.status==="duplicate"||result.email.status==="duplicate";
-  const value=delivered?"sent:"+(result.sms.id||result.email.id||"ok"):"retry:"+String(Date.now()+3600000);
+  // Retry in an hour only for temporary problems (Twilio/Gmail hiccups). If the customer
+  // simply can't be reached (no SMS consent and no email), stop: the owner was alerted once.
+  const temporary=[result.sms,result.email].some(r=>r.status==="failed"&&isTemporary(r.reason));
+  const value=delivered?"sent:"+(result.sms.id||result.email.id||"ok"):temporary?"retry:"+String(Date.now()+3600000):"unreachable";
   await prisma.siteContent.update({where:{key},data:{value}});
   return value;
 }

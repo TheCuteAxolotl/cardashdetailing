@@ -1,4 +1,5 @@
 "use client";
+import OwnerAlertsPanel from "@/components/OwnerAlertsPanel";
 
 import { useCallback, useEffect, useState } from "react";
 import { PreferenceBadge, type ChannelInfo } from "@/components/NotificationChannelPicker";
@@ -92,6 +93,8 @@ export default function OwnerNotificationsPage() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Notifications & consent</h1>
           <p className="mt-1.5 text-sm text-white/60">Every confirmation, reminder, invoice and receipt sent to customers, by text and email — and who has agreed to texts.</p>
         </header>
+
+        <OwnerAlertsPanel />
 
         {data && (
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Last 30 days">

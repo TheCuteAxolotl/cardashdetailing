@@ -4,6 +4,7 @@ import { BOOKING_AVAILABILITY_KEY, normalizeBookingTime, parseBookingAvailabilit
 import { notifyBooking } from "@/lib/notify/booking-notices";
 import { retryTemporaryFailures } from "@/lib/notify/notify";
 import { processEmailBounces } from "@/lib/notify/bounces";
+import { remindersOffFor } from "@/lib/notify/owner-alerts";
 import {
   appointmentReminderKey,
   DEFAULT_REMINDER_TIMEZONE,
@@ -47,10 +48,13 @@ export async function GET(request: NextRequest) {
       orderBy: { preferredTime: "asc" },
     });
 
-    const totals = { candidates: candidates.length, sent: 0, emailOnly: 0, skipped: 0, failed: 0, retried: 0 };
+    const totals = { candidates: candidates.length, sent: 0, emailOnly: 0, skipped: 0, remindersOff: 0, failed: 0, retried: 0 };
+    // Appointments the owner switched reminders off for (the customer's plan stays active).
+    const off = await remindersOffFor(candidates.map((c) => c.id));
 
     for (const candidate of candidates) {
       if (!isDueForReminder(candidate, now, timezone)) { totals.skipped++; continue; }
+      if (off.has(candidate.id)) { totals.remindersOff++; continue; }
       const key = appointmentReminderKey(candidate);
       if (!key) { totals.skipped++; continue; }
       // Reminders sent by the previous system used this SiteContent claim.

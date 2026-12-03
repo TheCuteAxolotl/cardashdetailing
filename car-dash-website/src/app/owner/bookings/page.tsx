@@ -511,10 +511,10 @@ export default function OwnerBookings() {
                     {booking.status === "confirmed" && (
                       <button
                         type="button"
-                        onClick={() => booking.customerPhone ? setReminderBooking(booking) : setEditingBooking(booking)}
+                        onClick={() => setReminderBooking(booking)}
                         className="rounded-lg border border-[#6EAEC6]/35 bg-[#6EAEC6]/10 px-4 py-3 text-sm font-bold text-[#B9E0EC] hover:bg-[#6EAEC6]/20"
                       >
-                        {booking.customerPhone ? "Send Reminder Now · SMS" : "Add phone to send reminder"}
+                        Reminders · send now or turn off
                       </button>
                     )}
                   <BookingCertificateButton booking={booking} />

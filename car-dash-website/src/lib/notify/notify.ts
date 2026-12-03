@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sendCustomerSmsWithHistory } from "@/lib/customer-sms-history";
 import { ensureBookingConversation } from "@/lib/booking-chat";
 import { ensureNotifySchema } from "@/lib/notify/schema";
+import { alertOwnerOnce } from "@/lib/notify/owner-alerts";
 import { cleanEmail, preferenceToken, smsConsentStatus, type SmsConsentStatus } from "@/lib/notify/consent";
 import { sendTransactionalEmail } from "@/lib/notify/email";
 import { renderEmail, type EmailContent } from "@/lib/notify/templates";
@@ -267,27 +268,31 @@ export async function notifyCustomer(input: NotifyInput): Promise<NotifyResult> 
     .filter(([, r]) => r.status === "failed" && !isTemporary(r.reason));
   // One channel got through but another failed outright (e.g. email bounced at send, text rejected).
   if (input.alertOnFailure && result.delivered && hardFailures.length) {
-    await alertOwner(
-      `⚠️ ${NOTIFICATION_LABELS[input.type]} to ${input.customerName || "a customer"} — ` +
-      hardFailures.map(([label, r]) => `${label} failed: ${reasonText(r.reason)}`).join(" · ") +
-      `\n${getPublicSiteUrl()}/owner/notifications`,
-    );
+    const detail = hardFailures.map(([label, r]) => `${label} failed: ${reasonText(r.reason)}`).join(" · ");
+    await alertOwnerOnce({
+      key: `failed:${input.key}`, kind: "channel_failed", customerName: input.customerName, bookingId: input.bookingId,
+      title: `${NOTIFICATION_LABELS[input.type]} to ${input.customerName || "a customer"} partly failed`, detail,
+      text: `⚠️ ${NOTIFICATION_LABELS[input.type]} to ${input.customerName || "a customer"} — ${detail}\n${getPublicSiteUrl()}/owner/notifications`,
+    });
   }
   // A temporary failure is retried automatically; the owner hears about it only if the retries run out.
   const retrying = [result.sms, result.email].some((r) => r.status === "failed" && isTemporary(r.reason));
   // Automatic notices (reminders, "on the way") alert at once so the owner can call;
   // dashboard messages wait for the automatic email retries before alerting.
   if (!result.delivered && attempted && (input.manual ? input.alertOnFailure && !retrying : true)) {
-    await alertOwner(
-      `⚠️ Couldn't reach ${input.customerName || "a customer"} — ${NOTIFICATION_LABELS[input.type]}\n` +
-      `Text: ${reasonText(result.sms.reason) || result.sms.status} · Email: ${reasonText(result.email.reason) || result.email.status}\n` +
-      `Please call them. ${getPublicSiteUrl()}/owner/notifications`,
-    );
+    // One alert per notice (e.g. per appointment reminder), however often a cron job retries it.
+    const detail = `Text: ${reasonText(result.sms.reason) || result.sms.status} · Email: ${reasonText(result.email.reason) || result.email.status}`;
+    await alertOwnerOnce({
+      key: `unreachable:${input.key}`, kind: "unreachable", customerName: input.customerName, bookingId: input.bookingId,
+      title: `Couldn't reach ${input.customerName || "a customer"} — ${NOTIFICATION_LABELS[input.type]}`, detail,
+      text: `⚠️ Couldn't reach ${input.customerName || "a customer"} — ${NOTIFICATION_LABELS[input.type]}\n${detail}\n` +
+        `Please call them. You won't get this alert again for this notice. ${getPublicSiteUrl()}/owner/notifications`,
+    });
   }
   return result;
 }
 
-type RetryRow = { id: string; dedupeKey: string; channel: Channel; recipient: string | null; customerName: string | null; type: NotificationType;
+type RetryRow = { id: string; dedupeKey: string; bookingId?: string | null; channel: Channel; recipient: string | null; customerName: string | null; type: NotificationType;
   payload: { subject?: string; html?: string; text?: string; body?: string; includeOptOutLine?: boolean; legacy?: { consent: boolean; at: string } | null } | null };
 
 /** Re-send failed notifications that hit a temporary problem (used by cron every 5 minutes).
@@ -296,7 +301,7 @@ type RetryRow = { id: string; dedupeKey: string; channel: Channel; recipient: st
 export async function retryTemporaryFailures(limit = 10) {
   await ensureNotifySchema();
   const rows = await prisma.$queryRaw<RetryRow[]>`
-    SELECT "id","dedupeKey","channel","recipient","payload","customerName","type" FROM "NotificationLog"
+    SELECT "id","dedupeKey","channel","recipient","payload","customerName","type","bookingId" FROM "NotificationLog"
     WHERE "status"='failed' AND "reason" IN ('temporary_failure','not_configured','twilio_error') AND "attempts" < ${MAX_ATTEMPTS}::int
       AND "createdAt" > CURRENT_TIMESTAMP - INTERVAL '24 hours' AND "updatedAt" < CURRENT_TIMESTAMP - INTERVAL '5 minutes'
     ORDER BY "updatedAt" ASC LIMIT ${limit}::int`;
@@ -306,6 +311,11 @@ export async function retryTemporaryFailures(limit = 10) {
       UPDATE "NotificationLog" SET "status"='sending',"attempts"="attempts"+1,"updatedAt"=CURRENT_TIMESTAMP
       WHERE "id"=${row.id} AND "status"='failed' RETURNING "id","attempts"`;
     if (!reclaimed[0] || !row.recipient || !row.payload) continue;
+    // Canceled appointments, or ones with reminders switched off, get nothing more.
+    if (row.bookingId && !(await bookingStillWantsNotices(row.bookingId, row.type))) {
+      await finish(row.id, "skipped", "no_longer_valid", null);
+      continue;
+    }
     const last = reclaimed[0].attempts >= MAX_ATTEMPTS;
     let reason: string | null = null;
     if (row.channel === "email" && row.payload.html && row.payload.subject) {
@@ -325,10 +335,28 @@ export async function retryTemporaryFailures(limit = 10) {
       if (sid) { resent++; await recordSmsInChat(row.id, sid); continue; }
     } else continue;
     if (last || !isTemporary(reason)) {
-      await alertOwner(`⚠️ ${NOTIFICATION_LABELS[row.type] || "Customer notification"} to ${row.customerName || "a customer"} could not be delivered by ${row.channel === "sms" ? "text" : "email"} after ${reclaimed[0].attempts} tries (${reasonText(reason)}). Please contact them another way. ${getPublicSiteUrl()}/owner/notifications`);
+      const how = row.channel === "sms" ? "text" : "email";
+      await alertOwnerOnce({
+        key: `failed:${row.dedupeKey}`, kind: "delivery_failed", customerName: row.customerName, bookingId: row.bookingId,
+        title: `${NOTIFICATION_LABELS[row.type] || "Customer notification"} to ${row.customerName || "a customer"} failed by ${how}`,
+        detail: `${reclaimed[0].attempts} tries · ${reasonText(reason)}`,
+        text: `⚠️ ${NOTIFICATION_LABELS[row.type] || "Customer notification"} to ${row.customerName || "a customer"} could not be delivered by ${how} after ${reclaimed[0].attempts} tries (${reasonText(reason)}). Please contact them another way. ${getPublicSiteUrl()}/owner/notifications`,
+      });
     }
   }
   return { checked: rows.length, resent };
+}
+
+/** False when a queued notice is no longer wanted: booking canceled, or (for reminders) switched off. */
+async function bookingStillWantsNotices(bookingId: string, type: NotificationType) {
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { status: true } });
+  if (!booking) return false;
+  if (booking.status === "cancelled" && type !== "appointment_cancelled") return false;
+  if (type === "appointment_reminder") {
+    const off = await prisma.siteContent.findUnique({ where: { key: `booking-reminders-off:${bookingId}` }, select: { key: true } });
+    if (off) return false;
+  }
+  return true;
 }
 
 /** Team chat replies texted on a retry: link the SID to the chat message so the

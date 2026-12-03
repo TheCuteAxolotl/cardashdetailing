@@ -4,7 +4,8 @@ import { emailConfig, withMailbox } from "@/lib/owner-email";
 import { ensureNotifySchema } from "@/lib/notify/schema";
 import { cleanEmail } from "@/lib/notify/consent";
 import { suppressEmail } from "@/lib/notify/email";
-import { alertOwner, NOTIFICATION_LABELS, type NotificationType } from "@/lib/notify/notify";
+import { NOTIFICATION_LABELS, type NotificationType } from "@/lib/notify/notify";
+import { alertOwnerOnce } from "@/lib/notify/owner-alerts";
 import { getPublicSiteUrl } from "@/lib/twilio-sms";
 
 const MARKER = "notify_bounce_scan_last_at";
@@ -127,9 +128,12 @@ export async function processEmailBounces(options: { force?: boolean } = {}) {
     delivered += result.delivered;
     bounced.push(...result.bounced);
   }
-  if (bounced.length) {
-    const lines = bounced.slice(0, 10).map((b) => `• ${b.customerName || "Customer"} (${b.recipient}) — ${NOTIFICATION_LABELS[b.type] || "notification"}`);
-    await alertOwner(`📭 Email bounced — these customers did not get your message:\n${lines.join("\n")}\nThe addresses are paused. Check the email address or call them. ${getPublicSiteUrl()}/owner/notifications`);
+  for (const b of bounced.slice(0, 20)) {
+    await alertOwnerOnce({
+      key: `bounced:${b.id}`, kind: "bounced", customerName: b.customerName,
+      title: `Email bounced — ${b.customerName || "Customer"} (${b.recipient})`, detail: NOTIFICATION_LABELS[b.type] || "notification",
+      text: `📭 Email bounced — ${b.customerName || "Customer"} (${b.recipient}) did not get: ${NOTIFICATION_LABELS[b.type] || "notification"}. The address is paused. Check it or call them. ${getPublicSiteUrl()}/owner/notifications`,
+    });
   }
   return { checked: reports.length, delivered, bounced: bounced.length };
 }

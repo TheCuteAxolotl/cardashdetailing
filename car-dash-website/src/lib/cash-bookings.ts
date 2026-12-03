@@ -10,6 +10,8 @@ export async function syncPlanBookings(id:string, changed=false){
     const plan:CashPlan=JSON.parse(rows[0].value), s=plan.schedule;
     if(!s)return;
     const prefix="monthly-"+id+"-",today=chicagoDay();
+    // Plan bookings carry the customer's account email so reminders can reach them by email.
+    const email=plan.userId?(await tx.user.findUnique({where:{id:plan.userId},select:{email:true}}))?.email||"":"";
     const open={id:{startsWith:prefix},preferredDate:{gte:today},status:{in:["confirmed","pending"]}};
     if(plan.pausedAt && !plan.ended){
       const held=await tx.booking.findMany({where:open,select:{id:true}});
@@ -31,7 +33,8 @@ export async function syncPlanBookings(id:string, changed=false){
       }
       ids.push(bookingId);
       const fields={userId:plan.userId,vehicleId:plan.vehicleId,preferredTime:s.time,notes:[s.address,s.notes].filter(Boolean).join("\\n")||undefined,customerName:plan.customer,customerPhone:s.phone,serviceName:"Monthly plan · Maintenance detail",serviceMethod:"mobile",vehicleYear:s.year||"",vehicleMake:s.make||"",vehicleModel:s.model||"",preferredDate:serviceInMonth(month,s.ordinal,s.weekday),quotedPrice:plan.cents/100};
-      await tx.booking.upsert({where:{id:bookingId},create:{...fields,id:bookingId,customerEmail:"",status:"confirmed"},update:{}});
+      await tx.booking.upsert({where:{id:bookingId},create:{...fields,id:bookingId,customerEmail:email,status:"confirmed"},update:{}});
+      if(email)await tx.booking.updateMany({where:{id:bookingId,customerEmail:""},data:{customerEmail:email}});
       if(plan.pausedBookings?.includes(bookingId))await tx.booking.updateMany({where:{id:bookingId,status:"cancelled"},data:{...fields,status:"confirmed"}});
       if(changed)await tx.booking.updateMany({where:{id:bookingId,status:{in:["confirmed","pending"]},preferredDate:{gte:today}},data:fields});
     }
