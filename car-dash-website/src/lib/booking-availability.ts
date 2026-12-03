@@ -160,6 +160,8 @@ export function dayKeyForDate(date: string): BookingDayKey | null {
 }
 
 export function configuredSlotsForDate(config: BookingAvailabilityConfig, date: string): string[] {
+  // Temporary fully booked period, inclusive; shared by calendar and booking validation.
+  if (date >= "2026-12-01" && date <= "2026-12-16") return [];
   const override = config.overrides.find((item) => item.date === date);
   if (override) return override.closed ? [] : [...override.slots];
 
