@@ -1,3 +1,18 @@
+/** Safety cap per booking; the form does not advertise a limit. */
+export const MAX_BOOKING_PHOTOS = 100;
+
+/** A legacy inline photo or a photo uploaded to Vercel Blob under booking-photos/. */
+export function isBookingPhoto(item: unknown): item is string {
+  if (typeof item !== "string") return false;
+  if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(item)) return item.length <= 650000;
+  try {
+    const url = new URL(item);
+    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com") && url.pathname.startsWith("/booking-photos/") && item.length < 400;
+  } catch {
+    return false;
+  }
+}
+
 const START = "[[CAR_DASH_BOOKING_PHOTOS]]";
 const END = "[[/CAR_DASH_BOOKING_PHOTOS]]";
 
@@ -15,7 +30,7 @@ export function extractBookingPhotos(notes: string | null | undefined): string[]
   try {
     const parsed = JSON.parse(value.slice(start + START.length, end));
     return Array.isArray(parsed)
-      ? parsed.filter((item) => typeof item === "string" && /^data:image\/(?:jpeg|png|webp);base64,/i.test(item)).slice(0, 3)
+      ? parsed.filter(isBookingPhoto).slice(0, MAX_BOOKING_PHOTOS)
       : [];
   } catch {
     return [];

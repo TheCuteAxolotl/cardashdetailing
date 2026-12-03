@@ -30,7 +30,7 @@ import { checkDiscountAvailability } from "@/lib/discount-usage";
 import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
 import { createBookingWithSlotProtection, BookingSlotConflictError, BookingSlotUnavailableError } from "@/lib/booking-slot";
 import { isDateString, normalizeBookingTime } from "@/lib/booking-availability";
-import { embedBookingPhotos } from "@/lib/booking-photos";
+import { embedBookingPhotos, isBookingPhoto, MAX_BOOKING_PHOTOS } from "@/lib/booking-photos";
 import { customerVisibleBookingNotes } from "@/lib/booking-owner-details";
 
 function required(form: FormData, key: string) {
@@ -128,8 +128,11 @@ export async function POST(request: NextRequest) {
     if (recent > 1000) return NextResponse.json({ success: false, message: "Please try again later." }, { status: 429 });
 
     const form = await request.formData();
-    const attachments = parseStringArray(form.get("attachments")).slice(0, 3);
-    if (attachments.some((item) => !/^data:image\/(?:jpeg|png|webp);base64,/i.test(item) || item.length > 650000)) {
+    const attachments = parseStringArray(form.get("attachments"));
+    if (attachments.length > MAX_BOOKING_PHOTOS) {
+      return NextResponse.json({ success: false, message: `Please attach ${MAX_BOOKING_PHOTOS} photos or fewer.` }, { status: 400 });
+    }
+    if (attachments.some((item) => !isBookingPhoto(item))) {
       return NextResponse.json({ success: false, message: "Booking photos must be JPG, PNG, or WebP images and small enough to upload." }, { status: 400 });
     }
     const name = required(form, "name");

@@ -23,6 +23,7 @@ import { conditionTagLabels } from "@/lib/booking-conditions";
 import type { SiteContent } from "@/lib/site-defaults";
 import SitePhoto from "@/components/SitePhoto";
 import BookingDatePicker from "@/components/BookingDatePicker";
+import BookingPhotoUploader from "@/components/BookingPhotoUploader";
 import BookingServiceCatalog from "@/components/BookingServiceCatalog";
 import { recommendedServiceMinutes, totalBookingMinutes } from "@/lib/booking-duration";
 import { formatSavedAddress, type SavedAddress } from "@/lib/account-profile";
@@ -139,34 +140,6 @@ function formatPricingType(service: Service) {
   return "quote required";
 }
 
-async function compressBookingPhoto(file: File) {
-  if (!file.type.startsWith("image/")) throw new Error("Please choose image files only.");
-  const source = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = URL.createObjectURL(file);
-  });
-
-  const maxDimension = 1400;
-  const ratio = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(source.naturalWidth * ratio));
-  canvas.height = Math.max(1, Math.round(source.naturalHeight * ratio));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not prepare that photo.");
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  URL.revokeObjectURL(source.src);
-
-  let quality = 0.8;
-  let result = canvas.toDataURL("image/jpeg", quality);
-  while (result.length > 580000 && quality > 0.42) {
-    quality -= 0.08;
-    result = canvas.toDataURL("image/jpeg", quality);
-  }
-  if (result.length > 650000) throw new Error("One of those photos is still too large. Try a smaller photo.");
-  return result;
-}
 
 export default function BookingForm({ prefill, onClose, initialSiteContent, bookingSearch }: { prefill?: { service?: string }; onClose?: () => void; initialSiteContent?: SiteContent; bookingSearch?: string }) {
   const [form, setForm] = useState<FormState>({ ...initialState, selectedPackage: prefill?.service || "" });
@@ -195,7 +168,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   const [discountLoading, setDiscountLoading] = useState(false);
   const [promotions, setPromotions] = useState<PromotionSettings>(DEFAULT_PROMOTIONS);
   const [bookingPhotos, setBookingPhotos] = useState<string[]>([]);
-  const [photoMessage, setPhotoMessage] = useState("");
+  const [photosUploading, setPhotosUploading] = useState(false);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [category, setCategory] = useState<PricingKind | "other">("packages");
   const [stepMessage, setStepMessage] = useState("");
@@ -488,22 +461,6 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     set("addOns", odorIds.includes(id) ? [...current.filter((value) => !odorIds.includes(value)), id] : [...current, id]);
   };
 
-  const chooseBookingPhotos = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    setPhotoMessage("");
-    const files = [...(event.target.files || [])].slice(0, 3);
-    if (!files.length) {
-      setBookingPhotos([]);
-      return;
-    }
-    try {
-      const prepared = await Promise.all(files.map(compressBookingPhoto));
-      setBookingPhotos(prepared);
-      setPhotoMessage(`${prepared.length} photo${prepared.length === 1 ? "" : "s"} ready to send with your booking.`);
-    } catch (error) {
-      setBookingPhotos([]);
-      setPhotoMessage(error instanceof Error ? error.message : "Could not prepare those photos.");
-    }
-  };
 
   useEffect(() => {
     if (!appliedDiscount?.appliesTo) return;
@@ -546,6 +503,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
       setMessage("Enter the full address where we should detail your vehicle.");
       return;
     }
+    if (photosUploading) { setStatus("error"); setMessage("Your photos are still uploading. Give it a moment, then send your booking."); return; }
     if (needsOdorQuote) { setStatus("error"); setMessage("Severe odor restoration needs a custom inspection and quote before booking."); return; }
     if (!form.preferredDate || !form.preferredTime) {
       setStatus("error");
@@ -755,12 +713,10 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
             )}
 
             <details className="booking-option-panel border border-white/10 bg-white/[.02] p-4">
-              <summary className="cursor-pointer text-sm font-semibold">Attach photos <span className="ml-2 text-xs font-normal text-white/35">Optional · up to 3</span></summary>
+              <summary className="cursor-pointer text-sm font-semibold">Attach photos <span className="ml-2 text-xs font-normal text-white/35">Optional{bookingPhotos.length ? ` · ${bookingPhotos.length} added` : ""}</span></summary>
               <div className="mt-4">
                 <p className="text-xs leading-5 text-white/40">Show us stains, pet hair, paint condition, scratches, or anything you want us to see before the appointment.</p>
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple onChange={chooseBookingPhotos} className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-white/60" />
-                {photoMessage && <p className="mt-2 text-xs text-white/45">{photoMessage}</p>}
-                {bookingPhotos.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{bookingPhotos.map((src, index) => <img key={index} src={src} alt={`Vehicle upload ${index + 1}`} className="h-24 w-full rounded-xl object-cover" />)}</div>}
+                <BookingPhotoUploader onChange={(urls, busy) => { setBookingPhotos(urls); setPhotosUploading(busy); }} />
               </div>
             </details>
 
@@ -872,9 +828,9 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
                 {step === 0 ? "Plan your visit" : "Review request"}
               </button>
             ) : (
-              <button type="submit" disabled={status === "submitting" || !form.policyAgreed || !serviceReady || !scheduleReady || !detailsReady}
+              <button type="submit" disabled={status === "submitting" || photosUploading || !form.policyAgreed || !serviceReady || !scheduleReady || !detailsReady}
                 className="ml-auto flex-1 rounded-xl bg-[#d6b779] px-5 py-3.5 text-sm font-bold text-[#171717] hover:bg-[#e8cf9e] disabled:cursor-not-allowed disabled:opacity-40 sm:max-w-[245px]">
-                {status === "submitting" ? "Sending request…" : "Send booking request · $" + Number(bookingTotal || 0).toFixed(2)}
+                {status === "submitting" ? "Sending request…" : photosUploading ? "Uploading photos…" : "Send booking request · $" + Number(bookingTotal || 0).toFixed(2)}
               </button>
             )}
           </nav>
