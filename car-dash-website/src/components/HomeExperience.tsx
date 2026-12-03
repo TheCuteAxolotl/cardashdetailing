@@ -75,8 +75,8 @@ export default function HomeExperience({
           <div className={styles.quickBookGrid} data-stagger>
             {[
               { href: "/?pricingPage=packages#book", title: "Inside + outside", detail: "Full car detail", mark: "01", image: "pricing-car-packages-hero", fallback: "home-showcase-primary", featured: true },
-              { href: "/?pricingPage=interior#book", title: "Interior only", detail: "Seats, carpets, dash", mark: "02", image: "pricing-interior-hero", fallback: "home-showcase-secondary" },
-              { href: "/?pricingPage=exterior#book", title: "Exterior only", detail: "Paint, wheels, glass", mark: "03", image: "pricing-exterior-hero", fallback: "home-showcase-primary" },
+              { href: "/?pricingPage=interior#book", title: "Interior only", detail: "Deep carpet & upholstery care", mark: "02", image: "pricing-interior-hero", fallback: "home-showcase-secondary" },
+              { href: "/?pricingPage=exterior#book", title: "Exterior only", detail: "Hand wash & wax", mark: "03", image: "pricing-exterior-hero", fallback: "home-showcase-primary" },
               { href: "/quote", title: "Not sure?", detail: "Get a custom quote", mark: "04", image: "home-showcase-primary", fallback: "hero" },
             ].map((option) => (
               <a
@@ -110,6 +110,29 @@ export default function HomeExperience({
         </div>
       </section>
 
+      <section aria-labelledby="premium-care-heading" className="border-y border-black/[.08] bg-white px-5 py-12 sm:px-8 sm:py-16">
+        <div className="mx-auto max-w-[1320px]">
+          <div className="grid gap-5 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
+            <div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#9b783c]">The Car Dash standard</p><h2 id="premium-care-heading" className="mt-3 text-4xl font-semibold tracking-[-.055em] sm:text-5xl">Premium care.<br />In every detail.</h2></div>
+            <p className="max-w-2xl text-sm leading-7 text-black/65">We care about the work we put our name on. Every vehicle receives thoughtful, material-safe care, attention to the smallest details, and a final inspection. From a heavily soiled interior to a freshly waxed exterior, we take pride in doing the job properly.</p>
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Deep carpet & upholstery shampooing", "Target embedded dirt and buildup in carpets, mats and fabric seats with deep shampooing and extraction where appropriate."],
+              ["Heavy stain extraction", "Focused treatment for stubborn spills, stains and heavily soiled areas, tailored to the material and condition."],
+              ["Pet hair & odor removal", "Detailed pet hair removal and odor-focused cleaning that addresses the source of unpleasant smells."],
+              ["Exterior hand wash & wax", "A careful, paint-safe wash and protective wax finish included with every exterior detailing package, at no extra charge."],
+            ].map(([title, body]) => (
+              <div key={title} className="border border-black/[.09] bg-[#f5f4f1] p-5 sm:p-6">
+                <h3 className="text-lg font-semibold tracking-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-black/60">{body}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-5 text-xs leading-6 text-black/55">Deep cleaning and specialty treatments depend on the selected package and vehicle condition. Severe stains, pet hair or odors may require a custom quote; results vary by material and condition.</p>
+          <a href="/quote" className={styles.goldButton}>Request a personalized quote</a>
+        </div>
+      </section>
+
       <BeforeAfterSlider />
 
       <section id="reviews" className="scroll-mt-24 overflow-hidden bg-[#f5f4f1] px-5 py-14 sm:px-8 sm:py-20 lg:py-24">
@@ -139,7 +162,7 @@ export default function HomeExperience({
           {[
             ["01", "Fully self-sufficient", "Our own water tank and generator. No hose or outlet needed."],
             ["02", "Transparent pricing", "Prices are on the site before you book. Custom work gets an exact quote first."],
-            ["03", "Paint-safe methods", "Foam pre-wash, careful hand washing and products matched to your paint."],
+            ["03", "Paint-safe methods", "Foam pre-wash, careful hand washing and included wax matched to your paint."],
             ["04", "Protection that lasts", "Ceramic coatings, plus a $60 monthly plan to keep them performing."],
           ].map(([number, title, body]) => (
             <div key={number} className="home-proof-card min-h-[148px] p-5 sm:p-6 lg:p-7">
@@ -158,8 +181,8 @@ export default function HomeExperience({
         </div>
         <div className={styles.serviceGrid} data-stagger>
           {[
-            { number: "01", title: "Clean down to the seat rails.", label: "Interior detailing", href: "/interior-detailing", image: "pricing-interior-hero", fallback: "home-showcase-secondary", text: "Seats, carpets, vents, cupholders and crevices, with extraction and stain treatment when the cabin needs it." },
-            { number: "02", title: "Washed the safe way.", label: "Exterior detailing", href: "/exterior-detailing", image: "pricing-exterior-hero", fallback: "home-showcase-primary", text: "Foam pre-wash and hand washing for paint, wheels, glass and trim, with decontamination and sealant on deeper levels." },
+            { number: "01", title: "Clean down to the seat rails.", label: "Interior detailing", href: "/interior-detailing", image: "pricing-interior-hero", fallback: "home-showcase-secondary", text: "Deep carpet and upholstery shampooing, heavy stain extraction, pet hair and odor removal, plus detailed care of vents, cupholders and crevices when needed." },
+            { number: "02", title: "Washed the safe way.", label: "Exterior detailing", href: "/exterior-detailing", image: "pricing-exterior-hero", fallback: "home-showcase-primary", text: "Paint-safe foam pre-wash, careful hand washing, wheels, glass and trim. Wax is included with every exterior detailing package, with advanced decontamination and protection on deeper levels." },
             { number: "03", title: "Protection measured in years.", label: "Ceramic coatings", href: "/ceramic-coatings", image: "ceramic-coatings-hero", fallback: "hero", text: "GYEON and Gtechniq coatings rated for 3 to 8+ years, installed after full decontamination and paint prep." },
           ].map((service) => (
             <a key={service.number} href={service.href} className={styles.serviceCard}>
