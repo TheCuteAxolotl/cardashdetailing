@@ -3,6 +3,12 @@ import { loadCatalogSource } from "@/lib/booking-catalog-source";
 import { cleanConditionTags, withConditionNotes } from "@/lib/booking-conditions";
 import { archiveBooking } from "@/lib/field-history";
 import { notifyBooking } from "@/lib/notify/booking-notices";
+import type { NotifyResult } from "@/lib/notify/notify";
+
+function confirmationOutcome(result: NotifyResult | null) {
+  const failed = { status: "failed", reason: "provider_error" };
+  return { confirmationSms: result?.sms || failed, confirmationEmail: result?.email || failed };
+}
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -134,9 +140,11 @@ export async function PUT(
         body.notes !== undefined ? extra : bookingOwnerNotes(notes)
       );
       const booking=await confirmBookingWithDetails(existing.id,{...details,quotedPrice:price,notes:updatedNotes},date,time);
-      if (booking && existing.status !== "confirmed" && body.notifyCustomer !== false) {
-        try { await notifyBooking(booking, "booking_confirmed"); }
+      if (booking && existing.status !== "confirmed") {
+        let result: NotifyResult | null = null;
+        try { result = await notifyBooking(booking, "booking_confirmed"); }
         catch (error) { console.error("Booking confirmation notification failed:", error); }
+        return NextResponse.json({ ...booking, ...confirmationOutcome(result) });
       }
       return NextResponse.json(booking);
     }
@@ -197,8 +205,10 @@ export async function PUT(
         : booking.status === "cancelled" ? "appointment_cancelled" as const
         : booking.status === "completed" ? "service_completed" as const : null;
       if (notice) {
-        try { await notifyBooking(booking, notice); }
+        let result: NotifyResult | null = null;
+        try { result = await notifyBooking(booking, notice); }
         catch (error) { console.error("Booking status notification failed:", error); }
+        if (notice === "booking_confirmed") return NextResponse.json({ ...booking, ...confirmationOutcome(result) });
       }
     }
 
