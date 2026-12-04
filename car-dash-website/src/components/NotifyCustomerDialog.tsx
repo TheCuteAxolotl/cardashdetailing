@@ -20,6 +20,7 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const requestId = useMemo(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, [type]);
 
   useEffect(() => {
@@ -30,6 +31,18 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
       .catch((e) => alive && setError(e instanceof Error ? e.message : "Couldn't load contact options."));
     return () => { alive = false; };
   }, [booking.id]);
+
+  async function refreshContactOptions() {
+    setRefreshing(true); setError("");
+    try {
+      const r = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/notify`, { cache: "no-store" });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || "Couldn't refresh contact options.");
+      setInfo(data.channels); setTypes(data.types || []); setChannels(defaultChannels(data.channels));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't refresh contact options.");
+    } finally { setRefreshing(false); }
+  }
 
   const needsEta = type === "service_delay";
   const allowsEta = type === "detailer_on_the_way" || needsEta;
@@ -72,6 +85,13 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
               </label>
             )}
             <NotificationChannelPicker info={info} value={channels} onChange={setChannels} />
+            {!info.sms.available && info.phone && ["No documented SMS consent", "Customer did not choose text messages", "Customer opted out of texts"].includes(info.sms.reason) && (
+              <div className="rounded-xl border border-white/15 bg-[#222] p-3 text-sm text-white/80">
+                <p className="font-semibold">Customer wants appointment texts?</p>
+                <p className="mt-1 text-xs leading-5 text-white/65">If the customer wants to receive Car Dash Detailing service texts, ask them to send START from their own phone to your business texting number. Message frequency varies; message and data rates may apply. Reply STOP to opt out or HELP for help. Then refresh here. You can also call the customer to confirm the booking.</p>
+                <button type="button" disabled={refreshing || busy} onClick={() => void refreshContactOptions()} className="mt-3 rounded-lg border border-[#d6b779]/60 px-3 py-2 text-xs font-semibold text-[#d6b779] disabled:opacity-50">{refreshing ? "Checking…" : "Refresh consent status"}</button>
+              </div>
+            )}
           </div>
         )}
         {error && <p role="alert" className="mt-4 rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
