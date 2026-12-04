@@ -8,6 +8,7 @@ import { formatBookingTime, isDateString, normalizeBookingTime } from "@/lib/boo
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { replaceBookingOwnerDetails } from "@/lib/booking-owner-details";
 import { normalizePhoneNumber } from "@/lib/twilio-sms";
+import { verbalSmsEnabled, VERBAL_SMS_SCRIPT, VERBAL_SMS_DISCLOSURE_VERSION, recordManualVerbalConsent } from "@/lib/notify/consent";
 import { notifyBooking } from "@/lib/notify/booking-notices";
 import { resolveOwnerPricing } from "@/lib/booking-catalog";
 import { loadCatalogSource } from "@/lib/booking-catalog-source";
@@ -17,6 +18,12 @@ function clean(value: unknown, max = 300) {
   return String(value || "").trim().slice(0, max);
 }
 
+export async function GET(request: NextRequest) {
+  const auth = await getCurrentAccountFromRequest(request);
+  if (!hasStaffPermission(auth, "bookings")) return NextResponse.json({ error: "Booking access required" }, { status: 403 });
+  return NextResponse.json({ enabled: verbalSmsEnabled(), script: VERBAL_SMS_SCRIPT, version: VERBAL_SMS_DISCLOSURE_VERSION }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const auth = await getCurrentAccountFromRequest(request);
@@ -24,6 +31,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Booking access required" }, { status: 403 });
     }
 
+    const origin = request.headers.get("origin");
+    if (request.headers.get("sec-fetch-site") === "cross-site" || (origin && origin !== request.nextUrl.origin)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
     const body = await request.json();
     const customerName = clean(body.customerName, 120);
     let serviceName = clean(body.serviceName, 160) || "Outside Booking";
@@ -55,17 +64,20 @@ export async function POST(request: NextRequest) {
     const ownerNotes = clean(body.notes, 2000);
     const customerPhone = clean(body.customerPhone, 60);
     const normalizedPhone = normalizePhoneNumber(customerPhone);
-    // Staff can't opt a customer in to texts. The confirmation goes by email,
-    // and by text only if this number has documented consent of its own.
+    // Send by email and by SMS when the customer's documented consent permits it.
     const sendConfirmation = body.sendConfirmationSms !== false && body.sendConfirmation !== false;
     if (customerPhone && !normalizedPhone) {
       return NextResponse.json({ error: "Enter a valid customer phone number." }, { status: 400 });
+    }
+    const verbalYes = body.verbalSmsConsent === true;
+    if (verbalYes && (!verbalSmsEnabled() || body.verbalDisclosureVersion !== VERBAL_SMS_DISCLOSURE_VERSION || !normalizedPhone || !auth?.id)) {
+      return NextResponse.json({ error: "Verbal consent is unavailable. Uncheck it to save without new SMS permission." }, { status: 400 });
     }
     const baseNotes = [
       ...priceLines,
       "Booking source: Added manually from the Car Dash dashboard",
       `Scheduled: ${preferredDate} at ${formatBookingTime(normalizedTime)}`,
-      "SMS consent: Not recorded (staff booking; customer's own opt-in required)",
+      "SMS consent: See communication consent history (manual booking)",
     ].filter(Boolean).join("\n");
     const conditionTags = cleanConditionTags(body.conditionTags);
     const notes = replaceBookingOwnerDetails(conditionTags.length ? withConditionNotes(baseNotes, conditionTags) : baseNotes, clean(body.serviceAddress, 500), ownerNotes);
@@ -89,6 +101,12 @@ export async function POST(request: NextRequest) {
       status: "confirmed",
     });
 
+    let verbalConsentRecorded = false;
+    if (verbalYes && normalizedPhone && auth?.id) {
+      try {
+        verbalConsentRecorded = await recordManualVerbalConsent({ phone: normalizedPhone, bookingId: booking.id, actorId: auth.id, disclosureVersion: body.verbalDisclosureVersion });
+      } catch (error) { console.error("Could not record verbal SMS consent:", error); }
+    }
     // A confirmed manual booking is saved even if sending fails. Report each
     // channel's real result so the dashboard never claims a failed send worked.
     let confirmationSms: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
@@ -106,7 +124,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ booking, confirmationSms, confirmationEmail }, { status: 201 });
+    return NextResponse.json({ booking, confirmationSms, confirmationEmail, verbalConsentRecorded }, { status: 201 });
   } catch (error) {
     console.error("Manual booking creation failed:", error);
     if (error instanceof BookingSlotConflictError || error instanceof BookingSlotUnavailableError) {
