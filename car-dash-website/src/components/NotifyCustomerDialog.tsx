@@ -21,13 +21,17 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [verbal, setVerbal] = useState<{script: string; version: string} | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [showVerbal, setShowVerbal] = useState(false);
+  const [recordedVerbal, setRecordedVerbal] = useState(false);
   const requestId = useMemo(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, [type]);
 
   useEffect(() => {
     let alive = true;
     fetch(`/api/bookings/${encodeURIComponent(booking.id)}/notify`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Couldn't load contact options."); return d; })
-      .then((d) => { if (!alive) return; setInfo(d.channels); setTypes(d.types || []); setChannels(defaultChannels(d.channels)); })
+      .then((d) => { if (!alive) return; setInfo(d.channels); setTypes(d.types || []); setChannels(defaultChannels(d.channels)); setVerbal(d.verbal || null); setAgreed(false); setShowVerbal(false); setRecordedVerbal(false); })
       .catch((e) => alive && setError(e instanceof Error ? e.message : "Couldn't load contact options."));
     return () => { alive = false; };
   }, [booking.id]);
@@ -38,10 +42,27 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
       const r = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/notify`, { cache: "no-store" });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || "Couldn't refresh contact options.");
-      setInfo(data.channels); setTypes(data.types || []); setChannels(defaultChannels(data.channels));
+      setInfo(data.channels); setTypes(data.types || []); setChannels(defaultChannels(data.channels)); setVerbal(data.verbal || null); setAgreed(false); setShowVerbal(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't refresh contact options.");
     } finally { setRefreshing(false); }
+  }
+
+  async function recordPermission() {
+    if (!info?.phone || !verbal || !agreed) return;
+    setRefreshing(true); setError("");
+    try {
+      const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/notify`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "record_verbal_permission", phone: info.phone, agreed: true, version: verbal.version }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not record permission.");
+      setInfo(data.channels); setChannels(defaultChannels(data.channels)); setVerbal(null);
+      setRecordedVerbal(true); setAgreed(false); setShowVerbal(false);
+      if (!data.channels.sms.available) setError(data.channels.sms.reason || "Text messaging is unavailable.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not record permission."); }
+    finally { setRefreshing(false); }
   }
 
   const needsEta = type === "service_delay";
@@ -85,7 +106,16 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
               </label>
             )}
             <NotificationChannelPicker info={info} value={channels} onChange={setChannels} />
-            {!info.sms.available && info.phone && ["No documented SMS consent", "Customer did not choose text messages", "Customer opted out of texts"].includes(info.sms.reason) && (
+            {recordedVerbal && info.sms.available && <p role="status" className="text-sm text-emerald-300">Permission recorded. SMS is now selected. Press Send to deliver the notification.</p>}
+            {verbal && !info.sms.available && <div className="rounded-xl border border-[#d6b779]/60 bg-[#222] p-3 text-sm text-white">
+              <button type="button" onClick={() => setShowVerbal(value => !value)} disabled={busy || refreshing} className="w-full rounded-lg bg-[#d6b779] px-3 py-2.5 font-semibold text-[#171411]">Record customer verbal permission</button>
+              {showVerbal && <div className="mt-3 space-y-3">
+                <p className="text-xs leading-5 text-white/80">Read to the customer: {verbal.script}</p>
+                <label className="flex items-start gap-2 text-xs leading-5"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#d6b779]" />The customer personally agreed to the disclosure above.</label>
+                <button type="button" onClick={() => void recordPermission()} disabled={!agreed || refreshing || busy} className="rounded-lg bg-[#d6b779] px-3 py-2 font-semibold text-[#171411] disabled:opacity-50">{refreshing ? "Saving…" : "Save permission & enable SMS"}</button>
+              </div>}
+            </div>}
+            {!verbal && !info.sms.available && info.phone && ["No documented SMS consent", "Customer did not choose text messages", "Customer opted out of texts"].includes(info.sms.reason) && (
               <div className="rounded-xl border border-white/15 bg-[#222] p-3 text-sm text-white/80">
                 <p className="font-semibold">Customer wants appointment texts?</p>
                 <p className="mt-1 text-xs leading-5 text-white/65">If the customer wants to receive Car Dash Detailing service texts, ask them to send START from their own phone to your business texting number. Message frequency varies; message and data rates may apply. Reply STOP to opt out or HELP for help. Then refresh here. You can also call the customer to confirm the booking.</p>
@@ -98,7 +128,7 @@ export default function NotifyCustomerDialog({ booking, initialType = "detailer_
         {done && <p role="status" className="mt-4 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-200">{done}</p>}
         <div className="mt-5 flex flex-wrap gap-3">
           {info && !done && (
-            <button type="button" onClick={send} disabled={busy || !channels.length || (needsEta && !eta.trim())}
+            <button type="button" onClick={send} disabled={busy || refreshing || !channels.length || (needsEta && !eta.trim())}
               className="rounded-xl bg-[#d6b779] px-5 py-3 text-sm font-bold text-[#171411] disabled:opacity-40">{busy ? "Sending…" : "Send"}</button>
           )}
           <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/70">{done ? "Done" : "Cancel"}</button>
