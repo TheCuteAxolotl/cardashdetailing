@@ -12,10 +12,33 @@ export const SMS_DISCLOSURES: Record<string, string> = {
     "By checking this box, you agree to receive text messages from Car Dash Detailing regarding your quote requests, appointments, appointment reminders, service updates, and payment confirmations. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for assistance. Consent is not a condition of purchasing or requesting services. View our Privacy Policy and Terms of Service.",
 };
 
+
+export const VERBAL_SMS_DISCLOSURE_VERSION = "sms-verbal-2026-12-03";
+export const VERBAL_SMS_SCRIPT = "Would you like Car Dash Detailing to text you about your quotes, appointments, booking confirmations, reminders, service updates and payment confirmations? Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for assistance. Consent is optional and is not required to book. Privacy Policy: https://cardashdetailing.com/privacy-policy. Terms: https://cardashdetailing.com/terms-and-conditions. Do you agree? Please answer yes or no.";
+SMS_DISCLOSURES[VERBAL_SMS_DISCLOSURE_VERSION] = VERBAL_SMS_SCRIPT;
+
+export function verbalSmsEnabled() {
+  return process.env.SMS_VERBAL_OPT_IN_APPROVED === "true";
+}
+
+export async function recordManualVerbalConsent(input: { phone: string; bookingId: string; actorId: string; disclosureVersion: string }) {
+  if (!verbalSmsEnabled() || input.disclosureVersion !== VERBAL_SMS_DISCLOSURE_VERSION) return false;
+  const phone = normalizePhoneNumber(input.phone);
+  if (!phone) return false;
+  await ensureNotifySchema();
+  const id = randomUUID();
+  const inserted = await prisma.$executeRaw`
+    INSERT INTO "CommConsentEvent" ("id","phone","scope","action","source","disclosureVersion","bookingId","actorId","note")
+    SELECT ${id}, ${phone}, 'transactional_sms', 'opt_in', 'manual_verbal_opt_in', ${VERBAL_SMS_DISCLOSURE_VERSION}, ${input.bookingId}, ${input.actorId}, 'Customer personally answered yes to the verbal disclosure.'
+    WHERE NOT EXISTS (SELECT 1 FROM "CommConsentEvent" WHERE "phone" = ${phone} AND "scope" = 'transactional_sms' AND "action" = 'opt_out')
+      AND NOT EXISTS (SELECT 1 FROM "SiteContent" WHERE "key" = ${"phone_released_at_" + phone})`;
+  return inserted > 0;
+}
+
 export type ConsentAction = "opt_in" | "opt_out" | "not_selected";
 export type ConsentSource =
   | "website_quote_form" | "website_booking_form" | "preference_link"
-  | "sms_stop_keyword" | "sms_start_keyword" | "provider_unsubscribed" | "owner_recorded_opt_out" | "owner_e2e_test";
+  | "manual_verbal_opt_in" | "sms_stop_keyword" | "sms_start_keyword" | "provider_unsubscribed" | "owner_recorded_opt_out" | "owner_e2e_test";
 
 export type SmsState = "opted_in" | "not_selected" | "opted_out" | "unknown";
 
@@ -90,7 +113,8 @@ export async function smsConsentStatus(
     SELECT "action","source","disclosureVersion","createdAt" FROM "CommConsentEvent"
     WHERE "phone" = ${phone} AND "scope" = 'transactional_sms'
     ORDER BY "createdAt" DESC LIMIT 20`;
-  const latest = rows[0];
+  // A verbal staff record must not override a customer STOP.
+  const latest = rows.find(row => row.source !== "manual_verbal_opt_in" || !rows.some(event => event.action === "opt_out"));
   const lastOptOut = rows.find((row) => row.action === "opt_out")?.createdAt || null;
   const legacyAt = legacy?.at ? new Date(legacy.at) : null;
   const legacyUsable = Boolean(legacy && legacyAt && Number.isFinite(legacyAt.getTime()) && (!latest || legacyAt > latest.createdAt));
