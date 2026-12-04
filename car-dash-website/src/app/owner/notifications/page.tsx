@@ -29,7 +29,7 @@ const when = (value: string | null) => value ? new Date(value).toLocaleString("e
 const SOURCE: Record<string, string> = {
   website_quote_form: "Website quote form", website_booking_form: "Website booking form", preference_link: "Customer preference link",
   sms_stop_keyword: "Replied STOP", sms_start_keyword: "Replied START", provider_unsubscribed: "Carrier reported unsubscribed",
-  owner_recorded_opt_out: "Owner recorded opt-out", legacy_booking_record: "Older website booking (before consent log)",
+  manual_verbal_opt_in: "Customer verbal permission (staff recorded)", owner_recorded_opt_out: "Owner recorded opt-out", legacy_booking_record: "Older website booking (before consent log)",
 };
 const STATE: Record<string, string> = { opted_in: "Opted in", opted_out: "Opted out", not_selected: "Didn't select texts", unknown: "No record" };
 const ACTION: Record<string, string> = { opt_in: "Opted in", opt_out: "Opted out", not_selected: "Didn't select texts" };
