@@ -40,7 +40,7 @@ function slotOf(b: Booking) {
  * appointment gets its own confirmation and reminder.
  */
 export async function notifyBooking(booking: Booking, type: BookingNoticeType, options: {
-  channels?: Channel[]; manual?: boolean; actorId?: string | null; eta?: string; retry?: boolean; uniqueSuffix?: string;
+  channels?: Channel[]; manual?: boolean; actorId?: string | null; eta?: string; retry?: boolean; uniqueSuffix?: string; verbalEnrollment?: boolean;
 } = {}): Promise<NotifyResult> {
   const first = oneLine(booking.customerName).split(" ")[0] || "there";
   const chatUrl = getBookingChatUrl(booking.id, booking.customerEmail, Boolean(booking.userId));
@@ -146,6 +146,7 @@ export async function notifyBooking(booking: Booking, type: BookingNoticeType, o
       stillValid = async () => (await prisma.booking.findUnique({ where: { id: booking.id }, select: { status: true } }))?.status === "completed";
       break;
   }
+  if (type === "booking_confirmed" && options.verbalEnrollment) sms += "\nYou agreed to receive Car Dash Detailing service texts. Message frequency varies; message and data rates may apply.";
   if (options.uniqueSuffix && !["detailer_on_the_way", "service_delay"].includes(type)) key += `:${options.uniqueSuffix}`;
 
   return notifyCustomer({
