@@ -112,9 +112,11 @@ export async function smsConsentStatus(
   const rows = await prisma.$queryRaw<LatestRow[]>`
     SELECT "action","source","disclosureVersion","createdAt" FROM "CommConsentEvent"
     WHERE "phone" = ${phone} AND "scope" = 'transactional_sms'
+      AND ("source" <> 'manual_verbal_opt_in' OR NOT EXISTS (
+        SELECT 1 FROM "CommConsentEvent" WHERE "phone" = ${phone} AND "scope" = 'transactional_sms' AND "action" = 'opt_out'
+      ))
     ORDER BY "createdAt" DESC LIMIT 20`;
-  // A verbal staff record must not override a customer STOP.
-  const latest = rows.find(row => row.source !== "manual_verbal_opt_in" || !rows.some(event => event.action === "opt_out"));
+  const latest = rows[0];
   const lastOptOut = rows.find((row) => row.action === "opt_out")?.createdAt || null;
   const legacyAt = legacy?.at ? new Date(legacy.at) : null;
   const legacyUsable = Boolean(legacy && legacyAt && Number.isFinite(legacyAt.getTime()) && (!latest || legacyAt > latest.createdAt));
@@ -150,6 +152,9 @@ export async function phoneHasOptedOut(rawPhone: string | null | undefined) {
   const rows = await prisma.$queryRaw<{ action: string }[]>`
     SELECT "action" FROM "CommConsentEvent"
     WHERE "phone" = ${phone} AND "scope" = 'transactional_sms' AND "action" IN ('opt_in','opt_out')
+      AND ("source" <> 'manual_verbal_opt_in' OR NOT EXISTS (
+        SELECT 1 FROM "CommConsentEvent" WHERE "phone" = ${phone} AND "scope" = 'transactional_sms' AND "action" = 'opt_out'
+      ))
     ORDER BY "createdAt" DESC LIMIT 1`;
   return rows[0]?.action === "opt_out";
 }
