@@ -18,7 +18,7 @@ export const VERBAL_SMS_SCRIPT = "Would you like Car Dash Detailing to text you 
 SMS_DISCLOSURES[VERBAL_SMS_DISCLOSURE_VERSION] = VERBAL_SMS_SCRIPT;
 
 export function verbalSmsEnabled() {
-  return process.env.SMS_VERBAL_OPT_IN_APPROVED === "true";
+  return process.env.SMS_VERBAL_OPT_IN_APPROVED !== "false";
 }
 
 export async function recordManualVerbalConsent(input: { phone: string; bookingId: string; actorId: string; disclosureVersion: string }) {
