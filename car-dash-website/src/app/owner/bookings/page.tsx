@@ -53,6 +53,7 @@ type ManualBookingForm = {
   customerEmail: string;
   customerPhone: string;
   sendConfirmationSms: boolean;
+  verbalSmsConsent: boolean;
   serviceName: string;
   serviceMethod: string;
   vehicleYear: string;
@@ -78,6 +79,7 @@ const EMPTY_MANUAL: ManualBookingForm = {
   customerEmail: "",
   customerPhone: "",
   sendConfirmationSms: true,
+  verbalSmsConsent: false,
   serviceName: "Outside Booking",
   serviceMethod: "mobile",
   vehicleYear: "",
@@ -111,6 +113,14 @@ export default function OwnerBookings() {
   const [showManual, setShowManual] = useState(false);
   const [manual, setManual] = useState<ManualBookingForm>(EMPTY_MANUAL);
   const [manualSaving, setManualSaving] = useState(false);
+  const [verbalConfig, setVerbalConfig] = useState<{ enabled: boolean; script: string; version: string } | null>(null);
+  useEffect(() => {
+    if (!showManual || convertingId) return;
+    let active = true;
+    setVerbalConfig(null);
+    fetch("/api/bookings/manual", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if (active) setVerbalConfig(data); }).catch(() => {});
+    return () => { active = false; };
+  }, [showManual, convertingId]);
   const [savedClients, setSavedClients] = useState<SavedClient[]>([]);
   const [savedClientsLoading, setSavedClientsLoading] = useState(false);
   const [savedClientsError, setSavedClientsError] = useState("");
@@ -227,6 +237,7 @@ export default function OwnerBookings() {
         ...current,
         customerName: client.name,
         customerPhone: client.phone,
+        verbalSmsConsent: false,
         customerEmail: client.email,
       }));
     } else {
@@ -234,6 +245,7 @@ export default function OwnerBookings() {
         ...current,
         customerName: "",
         customerPhone: "",
+        verbalSmsConsent: false,
         customerEmail: "",
       }));
     }
@@ -271,7 +283,7 @@ export default function OwnerBookings() {
       const response = await fetch(convertingId ? `/api/bookings/${convertingId}` : "/api/bookings/manual", {
         method: convertingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({...manual, ...(convertingId ? {action:"confirmWithDetails"} : {})}),
+        body: JSON.stringify({...manual, verbalSmsConsent: !convertingId && manual.verbalSmsConsent && verbalConfig?.enabled === true, verbalDisclosureVersion: verbalConfig?.version, ...(convertingId ? {action:"confirmWithDetails"} : {})}),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -292,7 +304,7 @@ export default function OwnerBookings() {
         const email = data.confirmationEmail?.status === "sent" ? "emailed" : null;
         const sent = [email, text].filter(Boolean).join(" and ");
         setMessage(sent
-          ? `Booking saved and confirmation ${sent} to the customer.${!text ? " (No text: the customer hasn't opted in to SMS.)" : ""}`
+          ? `Booking saved and confirmation ${sent} to the customer.${!text ? " (No text delivered; check Notifications for the reason.)" : ""}`
           : "Booking saved and time blocked, but no confirmation could be delivered. Call the customer, or check their email address in Notifications.");
       }
       await load();
@@ -418,16 +430,21 @@ export default function OwnerBookings() {
                 </div>
                 <p className="mt-2 text-xs text-white/55">{savedClientsLoading ? "Loading saved clients…" : savedClientsError || (savedClients.length ? "Selecting a client fills in their name, phone, and email. You can edit any field below." : "No saved clients yet. Add a new customer below; they will be available for future bookings.")}</p>
               </div>
-              <label className="text-sm text-white/55">Customer name<input className={`${input} mt-2`} value={manual.customerName} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerName: e.target.value })); }} required /></label>
-              <label className="text-sm text-white/55">Phone<input className={`${input} mt-2`} value={manual.customerPhone} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerPhone: e.target.value })); }} /></label>
+              <label className="text-sm text-white/55">Customer name<input className={`${input} mt-2`} value={manual.customerName} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerName: e.target.value, verbalSmsConsent: false })); }} required /></label>
+              <label className="text-sm text-white/55">Phone<input className={`${input} mt-2`} value={manual.customerPhone} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerPhone: e.target.value, verbalSmsConsent: false })); }} /></label>
               {!convertingId && <label className="flex items-start gap-3 rounded-xl border border-[#d6b779]/35 bg-[#d6b779]/10 p-3 text-xs leading-5 text-[#e8d5af] md:col-span-2">
                 <input type="checkbox" checked={manual.sendConfirmationSms}
                   onChange={(e) => setManual(current => ({ ...current, sendConfirmationSms: e.target.checked }))}
                   className="mt-0.5 h-4 w-4 shrink-0 accent-[#d6b779]" />
                 <span><strong className="block text-sm text-[#f1dfb9]">Send the customer a booking confirmation</strong>
-                  Emails the service, date, time and price. It's also texted only if this number has its own SMS opt-in on record
-                  (from a website form or a START reply). Staff can't turn texting on for a customer.</span>
+                  Automatically sends the service, date, time and price using available, permitted channels.</span>
               </label>}
+              {!convertingId && manual.customerPhone.trim() && verbalConfig?.enabled && <div className="rounded-xl border border-[#d6b779]/35 p-3 text-xs leading-5 text-white/75 md:col-span-2 lg:col-span-3">
+                <strong className="block text-sm text-[#e8d5af]">In-person or phone booking · optional SMS permission</strong>
+                <p className="mt-2">Read this to the customer: {verbalConfig.script}</p>
+                <label className="mt-3 flex items-start gap-3"><input type="checkbox" checked={manual.verbalSmsConsent} onChange={e => setManual(current => ({...current, verbalSmsConsent: e.target.checked}))} className="mt-1 h-4 w-4 shrink-0 accent-[#d6b779]" /><span>The customer personally said yes to the disclosure above. Record their permission and send the confirmation automatically if selected.</span></label>
+              </div>}
+              {!convertingId && manual.customerPhone.trim() && verbalConfig && !verbalConfig.enabled && <p className="text-xs text-white/60 md:col-span-2">Texts are sent automatically to customers with existing SMS permission. Verbal opt-in is not enabled in this campaign configuration.</p>}
               <label className="text-sm text-white/55">Email<input type="email" className={`${input} mt-2`} value={manual.customerEmail} onChange={(e) => { setSelectedClientId(""); setManual((current) => ({ ...current, customerEmail: e.target.value })); }} /></label>
               <OwnerServicePricing
                 value={manual}
