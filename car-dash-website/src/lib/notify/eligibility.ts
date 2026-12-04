@@ -65,8 +65,19 @@ export async function contactChannels(input: {
 }
 
 export async function bookingChannels(booking: { customerName: string; customerPhone: string; customerEmail: string; notes: string | null; createdAt: Date }) {
-  return contactChannels({
+  const channels = await contactChannels({
     customerName: booking.customerName, phone: booking.customerPhone, email: booking.customerEmail,
     legacy: legacyBookingConsent(booking),
   });
+  // Legacy booking contact only: this opens the device's own messaging app,
+  // never the application SMS gateway or a consent enrollment.
+  let manualTextAvailable = false;
+  if (channels.phone && channels.consent.state === "unknown" && !channels.consent.optOutAt) {
+    const released = await prisma.siteContent.findUnique({
+      where: { key: "phone_released_at_" + channels.phone },
+      select: { value: true },
+    });
+    manualTextAvailable = !released || Number(released.value) === 0;
+  }
+  return { ...channels, manualTextAvailable };
 }

@@ -8,6 +8,7 @@ export type ChannelInfo = {
   sms: { available: boolean; reason: string };
   email_: { available: boolean; reason: string };
   call: { available: boolean };
+  manualTextAvailable?: boolean;
 };
 export type Channel = "sms" | "email";
 
@@ -50,6 +51,16 @@ export default function NotificationChannelPicker({ info, value, onChange }: { i
       <div className="mt-3 grid gap-2">
         {row("email", "Send email", info.email, info.email_.available, info.email_.reason)}
         {row("sms", "Send text message", info.phone, info.sms.available, info.sms.reason)}
+        {info.manualTextAvailable && info.phone && !info.sms.available && (
+          <div className="rounded-xl border border-[#d6b779]/50 bg-white/[.03] p-3">
+            <a href={`sms:${info.phone}`} className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-[#d6b779] px-3 py-2 text-sm font-semibold text-[#171411]">
+              Text customer manually <span aria-hidden="true">↗</span>
+            </a>
+            <p className="mt-2 text-xs leading-5 text-white/75">
+              Use only for an expected booking-related message when the customer requested a text and you know this is their current number. Opens your device’s Messages app using your own texting number. Nothing is sent automatically or marked as delivered, and SMS preferences stay unchanged.
+            </p>
+          </div>
+        )}
         {info.call.available && info.phone && (
           <a href={`tel:${info.phone}`} className="flex items-center justify-between rounded-xl border border-white/10 p-3 text-sm font-semibold text-white/85 hover:border-white/25">
             Call customer <span className="font-normal text-white/55">{info.phone}</span>
