@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
     let confirmationEmail: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
     if (sendConfirmation) {
       try {
-        const result = await notifyBooking(booking, "booking_confirmed", { manual: true, actorId: auth?.id || null });
+        const result = await notifyBooking(booking, "booking_confirmed", { manual: true, actorId: auth?.id || null, verbalEnrollment: verbalConsentRecorded });
         const map = (r: { status: string; reason?: string }) => ({ status: (r.status === "duplicate" ? "sent" : r.status) as "sent" | "failed" | "skipped", reason: r.reason });
         confirmationSms = map(result.sms);
         confirmationEmail = map(result.email);
