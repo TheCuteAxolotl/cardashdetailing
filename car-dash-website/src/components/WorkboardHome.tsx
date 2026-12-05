@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BookingDetailsEditor, { type EditableBooking } from "./BookingDetailsEditor";
 import type { OwnerScheduleTask } from "@/lib/owner-schedule";
 import "./workboard.css";
@@ -34,6 +34,9 @@ export default function WorkboardHome({owner,light,recording,permissions,onMore}
   const dailyTasks=owner&&!recording?tasks.filter(task=>task.date===selected):[];
   const privateRows=<>{owner&&!recording&&plannerError&&<small>{plannerError}</small>}{dailyTasks.map(task=><button className="row" key={task.id} onClick={onMore}><b>{task.time}</b><span><strong>{task.title}</strong><small>Private activity</small></span></button>)}</>;
   const [editor,setEditor]=useState<EditableBooking|null>(null);
+  const [completing,setCompleting]=useState<string|null>(null);
+  const completingRef=useRef(false);
+  const [completionError,setCompletionError]=useState<{id:string;message:string}|null>(null);
   const canBook=owner||permissions.includes("bookings"),canQuote=owner||permissions.includes("quoteChats");
   const bookingsPath=owner?"/owner/bookings":"/admin/bookings";
   const load=useCallback(async()=>{
@@ -52,7 +55,36 @@ export default function WorkboardHome({owner,light,recording,permissions,onMore}
   const todays=available.filter(b=>b.preferredDate===today),active=available.filter(b=>/in[ _-]?progress|^started$|^active$/i.test(b.status||""));
   const scheduled=available.filter(b=>b.preferredDate===selected).sort((a,b)=>(a.preferredTime||"").localeCompare(b.preferredTime||""));
   const visit=(url:string)=>window.location.assign(url);
-  function rows(jobs:EditableBooking[],empty:string){if(notice||!jobs.length)return <div className="empty">{notice||empty}</div>;return jobs.map(j=><button className="row" key={j.id} onClick={()=>setEditor(j)}><b>{j.preferredTime||"TBD"}</b><span><strong>{j.customerName}</strong><small>{[j.vehicleYear,j.vehicleMake,j.vehicleModel].filter(Boolean).join(" ")} · {j.serviceName}</small></span><small>{j.status}</small></button>)}
+  const canComplete=(j:EditableBooking)=>owner&&!recording&&/^(confirmed|in[ _-]?progress|started|active)$/i.test(j.status||"");
+  async function completeBooking(j:EditableBooking){
+    if(!canComplete(j)||completingRef.current)return;
+    if(j.fieldWork&&j.fieldWork.state!=="approved")return;
+    if(!window.confirm("Mark this appointment complete? This may send the usual service-completed notification. Payment status will not change."))return;
+    completingRef.current=true;setCompleting(j.id);setCompletionError(null);
+    try{
+      const response=await fetch("/api/bookings/"+encodeURIComponent(j.id),{
+        method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:"completed"})
+      });
+      const result=await response.json().catch(()=>null);
+      if(!response.ok)throw Error(result?.error||"Could not mark this appointment complete.");
+      setBookings(current=>current.map(b=>b.id===j.id?{...b,status:"completed"}:b));
+      await load();
+    }catch(error){
+      setCompletionError({id:j.id,message:error instanceof Error?error.message:"Could not mark this appointment complete. Try again."});
+    }finally{completingRef.current=false;setCompleting(null)}
+  }
+  function rows(jobs:EditableBooking[],empty:string){
+    if(notice||!jobs.length)return <div className="empty">{notice||empty}</div>;
+    return jobs.map(j=><div key={j.id}>
+      <button type="button" className="row" onClick={()=>setEditor(j)}><b>{j.preferredTime||"TBD"}</b><span><strong>{j.customerName}</strong><small>{[j.vehicleYear,j.vehicleMake,j.vehicleModel].filter(Boolean).join(" ")} · {j.serviceName}</small></span><small>{/^completed$/i.test(j.status||"")?"✓ Completed":j.status}</small></button>
+      {canComplete(j)&&<div style={{display:"flex",justifyContent:"flex-end",paddingBottom:10}}>
+        {j.fieldWork&&j.fieldWork.state!=="approved"?
+          <button type="button" onClick={()=>visit("/owner/jobs?job="+encodeURIComponent(j.id))} style={{fontSize:13,fontWeight:600}}>Open job workflow</button>:
+          <button type="button" disabled={completing!==null} aria-label={"Mark "+j.customerName+"'s appointment complete"} onClick={()=>void completeBooking(j)} className="primary" style={{fontSize:13,minHeight:44,opacity:completing!==null?0.6:1}}>{completing===j.id?"Saving…":"✓ Mark complete"}</button>}
+      </div>}
+      {completionError?.id===j.id&&<p role="alert" style={{fontSize:13,color:"var(--ink)",margin:"0 0 12px"}}>{completionError.message}</p>}
+    </div>)
+  }
   const start=dateOf(selected);start.setDate(start.getDate()-start.getDay());
   function quick(title:string,sub:string,fn:()=>void){return <button className="quick" onClick={fn}><span><strong>{title}</strong><br/><small>{sub}</small></span></button>}
   const year=dateOf(selected).getFullYear(),month=dateOf(selected).getMonth();
