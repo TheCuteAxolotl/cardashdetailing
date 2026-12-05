@@ -9,6 +9,12 @@ import {
   verifyBookingChatKey,
 } from "@/lib/booking-chat";
 import { messageDeliveries, notifyTeamMessage } from "@/lib/notify/message-notices";
+import { legacyBookingConsent } from "@/lib/notify/consent";
+import { chatSmsPreference, enableChatSms } from "@/lib/notify/chat-sms";
+
+function bookingSmsContact(booking: {id:string; customerPhone:string; customerEmail:string; notes:string|null; createdAt:Date}) {
+  return {phone:booking.customerPhone,email:booking.customerEmail,createdAt:booking.createdAt,bookingId:booking.id,legacy:legacyBookingConsent(booking)};
+}
 
 async function getAccess(request: NextRequest, bookingId: string) {
   const booking = await prisma.booking.findUnique({
@@ -109,7 +115,8 @@ export async function GET(
       lastCustomerSeenAt: refreshed?.lastCustomerSeenAt || null,
       viewer: allowed.viewer,
       authRole: allowed.authRole,
-    });
+      smsPreference: allowed.viewer === "customer" ? await chatSmsPreference(bookingSmsContact(allowed.booking)) : null,
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Booking chat load failed:", error);
     return NextResponse.json({ error: "Could not load booking chat." }, { status: 500 });
@@ -128,6 +135,10 @@ export async function POST(
     }
 
     const body = await request.json();
+    if (body.action === "enableSmsUpdates") {
+      if (allowed.viewer !== "customer") return NextResponse.json({ error: "Only the customer may opt in." }, { status: 403 });
+      return await enableChatSms(request, body, bookingSmsContact(allowed.booking));
+    }
     const message = String(body.message || "").trim().slice(0, 3000);
     const attachments=messagePhotos(body.attachments);
     if (!message && !attachments.length) {

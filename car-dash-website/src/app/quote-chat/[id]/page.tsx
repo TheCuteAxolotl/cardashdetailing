@@ -1,5 +1,6 @@
 "use client";
 import SendPhotos from "@/components/SendPhotos";
+import ChatSmsOptIn, { type ChatSmsPreference } from "@/components/ChatSmsOptIn";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -10,6 +11,7 @@ type Thread = {
   vehicle?: { year?: string | null; make?: string | null; model?: string | null; trim?: string | null } | null;
   service?: { title?: string | null } | null;
   messages: Message[];
+  smsPreference?: ChatSmsPreference | null;
 };
 
 /** Customer side of a quote conversation, opened from the secure link in our email. No login or SMS needed. */
@@ -92,6 +94,7 @@ export default function QuoteChatPage() {
         <p className="mt-2 text-sm text-white/55">{[thread.service?.title || thread.subject, vehicle].filter(Boolean).join(" · ")}</p>
         {thread.quotedPrice != null && <p className="mt-3 inline-block rounded-full border border-[#d6b779]/40 px-4 py-1.5 text-sm">Quote: <strong>${thread.quotedPrice.toFixed(2)}</strong></p>}
 
+        <ChatSmsOptIn endpoint={endpoint} preference={thread.smsPreference} onSaved={() => void load(true)} />
         <section className="mt-6 rounded-3xl border border-white/10 bg-white/[.03] p-4 sm:p-6">
           <div className="space-y-3">
             {visible.length ? visible.map((m) => {

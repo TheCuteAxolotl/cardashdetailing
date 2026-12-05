@@ -10,6 +10,7 @@ import {
 import { notifyQuoteDiscord } from "@/lib/discord-quotes";
 import { notifyCustomer } from "@/lib/notify/notify";
 import { getQuoteContact } from "@/lib/quote-sms";
+import { chatSmsPreference, enableChatSms } from "@/lib/notify/chat-sms";
 import { getPublicSiteUrl } from "@/lib/twilio-sms";
 import { getQuoteChatUrl, messageDeliveries, notifyTeamMessage, verifyQuoteChatKey } from "@/lib/notify/message-notices";
 import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
@@ -75,17 +76,18 @@ export async function GET(
   });
 
   if (!thread) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const smsPreference = !allowed.staff ? await getQuoteContact(id).then(contact => contact ? chatSmsPreference({ ...contact, createdAt: thread.createdAt, quoteId: id }) : null).catch(() => null) : null;
   if (allowed.guest) {
     // Guests see the conversation, not account details.
     const { user: _user, guestEmail: _e, guestPhone: _p, guestVisitorHash: _h, ...rest } = thread as typeof thread & { guestVisitorHash?: string | null };
     void _user; void _e; void _p; void _h;
-    return NextResponse.json({ ...rest, messages: thread.messages.filter((m) => m.sender !== "system" || !/^SMS contact:/i.test(m.body)), viewer: "guest" });
+    return NextResponse.json({ ...rest, messages: thread.messages.filter((m) => m.sender !== "system" || !/^SMS contact:/i.test(m.body)), viewer: "guest", smsPreference }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (allowed.staff) {
     const deliveries = await messageDeliveries(thread.messages.filter((m) => m.sender === "team").map((m) => `quote:${m.id}`)).catch(() => ({} as Record<string, unknown>));
     return NextResponse.json({ ...thread, messages: thread.messages.map((m) => ({ ...m, delivery: (deliveries as Record<string, unknown>)[`quote:${m.id}`] || null })) });
   }
-  return NextResponse.json(thread);
+  return NextResponse.json({ ...thread, smsPreference }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(
@@ -96,6 +98,13 @@ export async function POST(
   const allowed = await access(request, id, true);
   if (!allowed) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
+  const body = await request.json();
+  if (body.action === "enableSmsUpdates") {
+    if (allowed.staff) return NextResponse.json({ error: "Only the customer may opt in." }, { status: 403 });
+    const [contact, thread] = await Promise.all([getQuoteContact(id), prisma.quoteThread.findUnique({ where: { id }, select: { createdAt: true } })]);
+    if (!contact || !thread) return NextResponse.json({ error: "Contact not found." }, { status: 404 });
+    return enableChatSms(request, body, { ...contact, createdAt: thread.createdAt, quoteId: id });
+  }
   if (allowed.thread.status === "closed") {
     return NextResponse.json(
       {
@@ -106,7 +115,6 @@ export async function POST(
     );
   }
 
-  const body = await request.json();
   const message = String(body.message || "").trim().slice(0, 3000);
   const attachments: unknown[] = Array.isArray(body.attachments) ? body.attachments.slice(0, 3) : [];
   if (attachments.some((item) => typeof item !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,/i.test(item) || item.length > 650000)) {

@@ -2,6 +2,7 @@
 import DeleteMessageButton from "@/components/DeleteMessageButton";
 import { DELETED_MESSAGE } from "@/lib/deleted-message";
 import SendPhotos from "@/components/SendPhotos";
+import ChatSmsOptIn, { type ChatSmsPreference } from "@/components/ChatSmsOptIn";
 import MessageBookingForm from "@/components/MessageBookingForm";
 
 import SmsAttachments from "@/components/SmsAttachments";
@@ -46,6 +47,7 @@ type ChatData = {
   lastCustomerSeenAt: string | null;
   viewer: "staff" | "customer";
   authRole: string;
+  smsPreference?: ChatSmsPreference | null;
 };
 
 export default function BookingChatPage() {
@@ -191,6 +193,7 @@ export default function BookingChatPage() {
           </a>
         </div>
 
+        {!staff && <ChatSmsOptIn endpoint={endpoint} preference={data.smsPreference} onSaved={() => void load(true)} />}
         <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">
           <section className="customer-panel flex min-h-[650px] flex-col border border-white/10 bg-white/[.028] p-5 sm:p-6">
             <div className="border-b border-white/10 pb-4">
