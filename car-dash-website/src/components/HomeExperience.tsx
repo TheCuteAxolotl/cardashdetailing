@@ -148,12 +148,12 @@ export default function HomeExperience({
       <section className={styles.manifesto} aria-labelledby="care-heading">
         <div className={styles.washStage} data-reveal><CarWash3D /></div>
         <div data-reveal><p className={styles.eyebrow}>Mobile detailing, done properly</p><h2 id="care-heading">Everything we need<br />comes with us.<br /><em>Your day stays the same.</em></h2><p>We carry our own water tank and generator, so we never need your hose or an outlet. Work from home, run errands or stay with the kids while we work in your driveway.</p></div>
-        <div className={styles.locations} aria-label="Communities within about 20 miles of South Elgin">
-          <p className={styles.locationsHeading} data-reveal>Based in South Elgin, serving St. Charles, Elgin, Bartlett, Geneva, Wayne and nearby towns</p>
+        <div className={styles.locations} aria-label="Communities within a 35-minute drive of South Elgin">
+          <p className={styles.locationsHeading} data-reveal>Proudly serving South Elgin and surrounding communities within a 35-minute drive. Premium mobile detailing, delivered directly to your driveway.</p>
           <div className={styles.locationList} data-stagger>
             {SERVICE_AREAS.map((area) => <span key={area}>{area.replace(", Illinois", "")}</span>)}
           </div>
-          <p className={styles.locationsNote} data-reveal>Service availability depends on your exact address and appointment schedule.</p>
+          <p className={styles.locationsNote} data-reveal>Service availability depends on your exact address, a maximum 35-minute drive from South Elgin, and appointment schedule.</p>
         </div>
       </section>
 
