@@ -114,7 +114,7 @@ export default function HomeExperience({
         <div className="mx-auto max-w-[1320px]">
           <div className="grid gap-5 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
             <div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#9b783c]">The Car Dash standard</p><h2 id="premium-care-heading" className="mt-3 text-4xl font-semibold tracking-[-.055em] sm:text-5xl">Premium care.<br />In every detail.</h2></div>
-            <p className="max-w-2xl text-sm leading-7 text-black/65">We care about the work we put our name on. Every vehicle receives thoughtful, material-safe care, attention to the smallest details, and a final inspection. From a heavily soiled interior to a freshly waxed exterior, we take pride in doing the job properly.</p>
+            <p className="max-w-2xl text-sm leading-7 text-black/65">We're clean freaks, and proud of it. We care just as much about the cleanliness of our tools as the cleanliness of your vehicle. From our color-coded microfiber system to our professional-grade chemicals and final inspections, we take pride in doing every detail properly.</p>
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
@@ -127,6 +127,24 @@ export default function HomeExperience({
                 <h3 className="text-lg font-semibold tracking-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-black/60">{body}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-10 rounded-2xl border border-black/[.09] bg-[#151515] p-6 text-white sm:p-9" aria-labelledby="cleanliness-standard-heading">
+            <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#d6b779]">Clean tools. Clean process. Clean results.</p>
+            <h3 id="cleanliness-standard-heading" className="mt-3 text-3xl font-semibold tracking-[-.045em] sm:text-4xl">Clean freaks by design.</h3>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-white/70">A premium detail starts long before we touch your vehicle. Our standards are designed to prevent cross-contamination, protect delicate surfaces and give your car the care it deserves.</p>
+            <div className="mt-6 grid gap-3 md:grid-cols-3">
+              {[
+                ["01", "No mixing dirty towels", "Our color-coded microfiber system keeps wheel, interior, glass, paint and ceramic coating towels dedicated to their own tasks. We separate clean and used towels, so wheel grime and chemical residue stay away from your paint and interior."],
+                ["02", "Professional-grade chemicals", "We choose high-quality detailing products suited to the surface and the job, rather than taking a one-cleaner-fits-all approach. Proper dilution and application matter as much as the products themselves."],
+                ["03", "Obsessive about cleanliness", "We inspect our towels, separate contaminated materials, launder microfiber by purpose and keep clean supplies organized. Every detail finishes with a quality check because the little things matter."],
+              ].map(([number, title, body]) => (
+                <div key={number} className="rounded-xl border border-white/12 bg-white/[.045] p-5">
+                  <p className="text-xs font-semibold tracking-[.12em] text-[#d6b779]">{number}</p>
+                  <h4 className="mt-3 text-lg font-semibold tracking-tight">{title}</h4>
+                  <p className="mt-2 text-sm leading-6 text-white/65">{body}</p>
+                </div>
+              ))}
+            </div>
           </div>
           <p className="mt-5 text-xs leading-6 text-black/55">Deep cleaning and specialty treatments depend on the selected package and vehicle condition. Severe stains, pet hair or odors may require a custom quote; results vary by material and condition.</p>
           <a href="/quote" className={styles.goldButton}>Request a personalized quote</a>
