@@ -11,7 +11,7 @@ import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 import NumberInput from "@/components/NumberInput";
 
 import QuoteBookingForm from "@/components/QuoteBookingForm";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Msg = { externalSid?: string | null; id: string; sender: string; body: string; attachmentsJson: string | null; createdAt: string };
 type Thread = {
@@ -44,6 +44,23 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
   const [authorized, setAuthorized] = useState(false);
   const [denied,setDenied]=useState(false);
   const [canCall, setCanCall] = useState(false);
+  // On phones the list and the chat take turns filling the screen.
+  const [mobileView, setMobileView] = useState<"list" | "chat">("list");
+  const chatRef = useRef<HTMLElement>(null);
+
+  const openThread = (id: string) => {
+    setSelectedId(id);
+    setMobileView("chat");
+  };
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("thread")) setMobileView("chat");
+  }, []);
+
+  useEffect(() => {
+    if (mobileView !== "chat" || window.matchMedia("(min-width: 1024px)").matches) return;
+    chatRef.current?.scrollIntoView({ block: "start" });
+  }, [mobileView, selectedId]);
 
   const load = async () => {
     const response = await fetch("/api/quotes", { cache: "no-store" });
@@ -157,6 +174,7 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
         return;
       }
       setSelectedId("");
+      setMobileView("list");
       setMsg("Quote chat deleted permanently.");
       await load();
     } finally {
@@ -182,11 +200,11 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
         </div>
 
         <div className="mt-7 grid gap-5 lg:grid-cols-[340px_1fr]">
-          <aside className="rounded-[26px] border border-white/10 bg-white/[.025] p-3">
+          <aside className={`rounded-[26px] border border-white/10 bg-white/[.025] p-3 ${mobileView === "chat" ? "hidden lg:block" : ""}`}>
             {threads.map((thread) => (
               <button
                 key={thread.id}
-                onClick={() => setSelectedId(thread.id)}
+                onClick={() => openThread(thread.id)}
                 className={`mb-2 w-full rounded-2xl p-4 text-left ${thread.id === selectedId ? "bg-white text-black" : "hover:bg-white/5"}`}
               >
                 <div className="flex justify-between gap-2">
@@ -200,7 +218,10 @@ export default function StaffQuoteInbox({ backHref, canDelete = false, category=
             {!threads.length && <p className="p-5 text-sm text-white/35">No quote chats yet.</p>}
           </aside>
 
-          <section className="min-h-[690px] rounded-[26px] border border-white/10 bg-white/[.025] p-5">
+          <section ref={chatRef} className={`scroll-mt-4 rounded-[26px] border border-white/10 bg-white/[.025] p-5 lg:min-h-[690px] ${mobileView === "list" ? "hidden lg:block" : ""}`}>
+            <button type="button" onClick={() => setMobileView("list")} className="mb-4 rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 lg:hidden">
+              ← All chats
+            </button>
             {active ? (
               <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
                 <div>
