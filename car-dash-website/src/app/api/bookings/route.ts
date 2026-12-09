@@ -22,6 +22,7 @@ import {
   discountAppliesToTarget,
   normalizeDiscountCode,
   parseBookingPricingConfig,
+  addOnIncludedInPackage,
   parseDiscountCodes,
 } from "@/lib/booking-pricing";
 import { totalBookingMinutes, recommendedServiceMinutes } from "@/lib/booking-duration";
@@ -264,9 +265,9 @@ export async function POST(request: NextRequest) {
 
     if (!allowAddOns && requestedAddOnIds.length > 0) return NextResponse.json({ success: false, message: "Add-ons are not available for this booking type. Refresh the booking page and try again." }, { status: 409 });
 
-    const activeAddOns = bookingPricing.addOns.filter((item) => item.active);
+    const activeAddOns = bookingPricing.addOns.filter((item) => item.active && !addOnIncludedInPackage(pricingPage, packageId, item.id));
     const selectedAddOns = allowAddOns ? requestedAddOnIds.map((id) => activeAddOns.find((item) => item.id === id)).filter(Boolean) : [];
-    if (allowAddOns && selectedAddOns.length !== requestedAddOnIds.length) return NextResponse.json({ success: false, message: "One of the selected add-ons changed or is no longer available. Refresh the booking page and choose the add-ons again." }, { status: 409 });
+    if (allowAddOns && selectedAddOns.length !== requestedAddOnIds.length) return NextResponse.json({ success: false, message: "One of the selected add-ons is already included in your package or is no longer available. Refresh the booking page and choose the add-ons again." }, { status: 409 });
     if (selectedAddOns.some((item) => item?.quoteRequired)) {
       return NextResponse.json({ success: false, message: "Severe odor restoration needs a custom inspection and quote before booking." }, { status: 409 });
     }
