@@ -67,6 +67,14 @@ export const DEFAULT_BOOKING_PRICING: BookingPricingConfig = {
   ],
 };
 
+/** Do not charge again for specialty work already included in a standard tier. */
+export function addOnIncludedInPackage(page: string | undefined, packageId: string | undefined, addOnId: string): boolean {
+  const full = (page === "packages" && packageId === "complete") || (page === "interior" && packageId === "full-interior");
+  const deep = (page === "packages" && packageId === "signature") || (page === "interior" && packageId === "deep-reset");
+  if (full && addOnId === "steam-cleaning") return true;
+  return deep && ["steam-cleaning", "seat-shampoo", "single-seat-extraction", "carpet-extraction", "leather-protection"].includes(addOnId);
+}
+
 function safeNumber(value: unknown, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : fallback;
