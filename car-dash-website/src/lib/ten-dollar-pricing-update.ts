@@ -44,7 +44,7 @@ export async function ensureTenDollarPackagePriceUpdate() {
       const parsed = parsePricingConfig(existing.value, DEFAULT_PRICING_PAGES[kind]);
       // The parser replaces legacy two-package menus with the current default,
       // including Signature. That default is already $10 lower.
-      const discounted = parsed === DEFAULT_PRICING_PAGES[kind]
+      const discounted = parsed === DEFAULT_PRICING_PAGES[kind] || parsed.interiorSpecialtyRevision === 1
         ? parsed
         : reducePackagePrices(parsed, 10);
       await tx.siteContent.update({
