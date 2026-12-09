@@ -16,6 +16,7 @@ import {
   STANDALONE_HEADLIGHT_SERVICE_ID,
   calculateDiscount,
   parseBookingPricingConfig,
+  addOnIncludedInPackage,
 } from "@/lib/booking-pricing";
 import { DEFAULT_PROMOTIONS, matchingPromotion, parsePromotions, promotionalPrice, type PromotionSettings } from "@/lib/promotions";
 import { AddOnCards, ConditionTags } from "@/components/BookingExtras";
@@ -222,7 +223,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     Boolean(packageSelection) || !String(selectedService?.category || "").toLowerCase().includes("marine")
   );
 
-  const activeAddOns = useMemo(() => bookingPricing.addOns.filter((item) => item.active), [bookingPricing.addOns]);
+  const activeAddOns = useMemo(() => bookingPricing.addOns.filter((item) => item.active && !addOnIncludedInPackage(packageSelection?.pricingPage, packageSelection?.packageId, item.id)), [bookingPricing.addOns, packageSelection?.pricingPage, packageSelection?.packageId]);
   const selectedAddOns = useMemo(
     () => allowCarAddOns ? activeAddOns.filter((item) => form.addOns.includes(item.id)) : [],
     [allowCarAddOns, activeAddOns, form.addOns]
