@@ -21,6 +21,7 @@ export const TRAINING_GUIDES: Record<string, TrainingGuide> = {
     "Start with a full condition assessment, photos and odor/stain identification. Explain any upgrades that require a quote.",
     "Remove authorized trash and mats, then vacuum thoroughly under seats, in seat tracks, seams, carpets and cargo areas.",
     "Agitate and clean accessible interior hard surfaces and vents; detail door pockets, cupholders and touch points without soaking controls.",
+    "Use controlled targeted steam on compatible hard surfaces; avoid electronics, delicate coatings and adhesive-backed headliners.",
     "Spot treat light stains and clean seats/carpet with material-compatible products; extract only where appropriate and manage drying to avoid trapped moisture.",
     "Clean and protect compatible interior surfaces; clean both sides of glass and inspect for residue.",
     "Wash wheels and tires, pre-rinse, foam and contact wash the exterior. Remove routine road grime and bugs using appropriate dwell and safe agitation.",
@@ -29,7 +30,7 @@ export const TRAINING_GUIDES: Record<string, TrainingGuide> = {
   ]),
   "signature": guide("Signature Detail", "Full detail plus decontamination and one-step paint refinement", ["Full-detail equipment", "Iron remover and clay media", "Paint thickness gauge where appropriate", "RUPES DA polisher, pads and approved compound/polish", "Panel preparation and sealant"], [
     "Inspect for repainted panels, damaged clear coat, deep scratches and fragile trim; agree realistic correction expectations.",
-    "Complete the deep interior and safe exterior wash steps of the Full Detail.",
+    "Complete Full Detail plus the comprehensive Deep Interior Reset steps, including full compatible carpet and fabric seat shampooing and extraction, extensive safe steam cleaning and leather protection. Allow thorough drying.",
     "Chemically decontaminate the paint as appropriate, then clay only where needed using lubrication. Rewash or wipe residue away.",
     "Measure/assess paint where possible, protect sensitive trim and edges, then test a small section to select a one-step pad/polish combination.",
     "Polish using controlled passes and pad cleaning. Do not chase scratches that cannot safely be corrected.",
@@ -47,12 +48,13 @@ export const TRAINING_GUIDES: Record<string, TrainingGuide> = {
     "Inspect and photograph stains, fabrics, leather and potential water or odor sources.",
     "Remove authorized debris, mats, and accessible loose items, then vacuum under seats, in tracks and along edges.",
     "Clean seams, vents, cupholders, door pockets, console, dash and trim carefully.",
-    "Agitate and clean seats, carpets and mats according to material; extract only when appropriate and allow complete drying.",
+    "Use targeted steam on compatible hard surfaces, then spot shampoo and extract light stains in suitable fabrics and carpets. Avoid saturating foam and allow complete drying.",
     "Clean glass, protect compatible surfaces, and verify no cleaners remain in controls or stitching."
   ]),
   "deep-reset": guide("Deep Interior Reset", "Heavily neglected cabin and stain work", ["Extractor with suitable chemistry", "Vacuum", "Soft/hard brushes by surface", "Air movers", "PPE"], [
     "Inspect all stains and odors; identify the source, note exclusions, and get customer approval for extra labor or replacement needs.",
     "Remove loose debris and thoroughly vacuum seat seams, floors, footwells, cargo space and tight crevices.",
+    "Use extensive controlled steam on compatible hard surfaces, clean and protect suitable leather, then shampoo all compatible fabric seats and carpets.",
     "Pre-treat compatible fabrics and carpets, use controlled agitation and extraction, and avoid saturating foam, electronics and headliners.",
     "Address heavy staining in repeated controlled passes; stop when further cleaning would risk fabric or dye damage.",
     "Deep clean hard surfaces, mats and vents, then dry thoroughly using ventilation and air movement.",

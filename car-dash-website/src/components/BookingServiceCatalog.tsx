@@ -33,13 +33,13 @@ const premiumHighlights: Record<string, string[]> = {
   ],
   "packages:complete": [
     "Everything included in the Essential Detail",
-    "Deep carpet, mat & interior crevice care",
+    "Targeted steam cleaning & spot carpet/seat extraction",
     "Light stain treatment & protective exterior finish",
   ],
   "packages:signature": [
     "Everything included in the Full Detail",
-    "Iron removal & clay-bar paint decontamination",
-    "One-step machine polish & premium ceramic sealant",
+    "Full carpet and fabric seat shampoo & extraction; extensive steam",
+    "Iron & clay decontamination, one-step polish & premium ceramic sealant",
   ],
   "interior:interior-refresh": [
     "Complete cabin vacuum & floor mat cleaning",
@@ -48,13 +48,13 @@ const premiumHighlights: Record<string, string[]> = {
   ],
   "interior:full-interior": [
     "Everything included in the Interior Refresh",
-    "Detailed seat, carpet & floor mat cleaning",
+    "Targeted steam cleaning & spot carpet/seat shampoo and extraction",
     "Vent, door-panel & compatible surface protection",
   ],
   "interior:deep-reset": [
     "Everything included in the Full Interior Detail",
-    "Carpet extraction & seat shampoo where applicable",
-    "Heavy stain care & odor-focused interior cleaning",
+    "Full carpet and fabric seat shampoo & extraction where suitable",
+    "Extensive steam, moderate stain care & odor-source cleaning",
   ],
   "exterior:maintenance-wash": [
     "Foam pre-wash & careful contact hand wash",
