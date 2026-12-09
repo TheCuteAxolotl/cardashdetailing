@@ -118,6 +118,7 @@ export default function HomeExperience({
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
+              ["Targeted steam cleaning", "We use controlled steam on compatible surfaces and crevices to loosen stubborn buildup. Full packages include targeted steam and spot extraction; Signature and Deep Interior Reset include comprehensive compatible fabric extraction."],
               ["Deep carpet & upholstery shampooing", "Target embedded dirt and buildup in carpets, mats and fabric seats with deep shampooing and extraction where appropriate."],
               ["Heavy stain extraction", "Focused treatment for stubborn spills, stains and heavily soiled areas, tailored to the material and condition."],
               ["Pet hair & odor removal", "Detailed pet hair removal and odor-focused cleaning that addresses the source of unpleasant smells."],
