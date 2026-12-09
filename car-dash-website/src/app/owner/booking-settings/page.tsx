@@ -177,6 +177,7 @@ export default function BookingSettingsPage() {
       let cleanedPricing = pricing;
       if (canManagePricing) {
         cleanedPricing = {
+          ...pricing,
           headlightStandalonePrice: Math.max(0, Number(pricing.headlightStandalonePrice || 0)),
           headlightStandaloneDuration: Math.max(15, Math.min(960, Math.ceil(Number(pricing.headlightStandaloneDuration || 90) / 15) * 15)),
           serviceDurations: pricing.serviceDurations,
