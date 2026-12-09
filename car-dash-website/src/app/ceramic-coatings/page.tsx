@@ -7,7 +7,7 @@ const coatingPackages = [
     eyebrow: "3-year protection",
     name: "GYEON Mohs",
     description: "A solid long-term coating if you want more gloss, easier washing, and strong chemical and water resistance.",
-    prices: { sedan: 499, suv: 649, truck: 699 },
+    prices: { sedan: 599, suv: 749, truck: 799 },
     imageCategory: "ceramic-3-year",
     featured: false,
     features: [
@@ -23,7 +23,7 @@ const coatingPackages = [
     eyebrow: "5-year protection",
     name: "Gtechniq CSL + EXO v5",
     description: "For cars that need more paint correction first. We sharpen up the finish, then lock it in with long-term ceramic protection.",
-    prices: { sedan: 699, suv: 849, truck: 899 },
+    prices: { sedan: 899, suv: 1049, truck: 1149 },
     imageCategory: "ceramic-5-year",
     featured: true,
     features: [
@@ -36,21 +36,23 @@ const coatingPackages = [
     ],
   },
   {
-    id: "8-year",
-    eyebrow: "8+ year protection",
-    name: "Gtechniq Crystal Serum Ultra",
-    description: "Our highest-level coating package. It uses Crystal Serum Ultra and includes a maintenance-backed long-term protection plan.",
-    prices: { sedan: 999, suv: 1149, truck: 1199 },
-    imageCategory: "ceramic-8-year",
+    id: "10-year",
+    eyebrow: "Up to 10-year elite protection",
+    name: "Ethos Graphene Matrix PRO V3.0",
+    description: "Our flagship graphene ceramic coating for a deep, glossy finish, easier maintenance and up to 10 years of manufacturer-rated protection with proper care.",
+    prices: { sedan: 1299, suv: 1449, truck: 1599 },
+    imageCategory: "ceramic-10-year",
     featured: false,
     features: [
       "Full exterior detail",
       "Chemical and mechanical decontamination",
-      "2-step paint correction",
-      "Finish refinement based on paint inspection",
-      "Gtechniq Crystal Serum Ultra",
-      "Final coating inspection and care guidance",
-      "Car Dash 8+ year guarantee with active maintenance program",
+      "Two-step paint correction where appropriate; additional correction quoted separately",
+      "Dedicated coating prep and panel wipe",
+      "Ethos Graphene Matrix PRO V3.0 application",
+      "Final inspection under professional lighting",
+      "Car Dash coating certificate and aftercare instructions",
+      "Assistance with Ethos VIN warranty registration",
+      "Limited manufacturer warranty, subject to registration and documented maintenance",
     ],
   },
 ] as const;
@@ -133,8 +135,9 @@ export default function CeramicCoatingsPage() {
         </div>
 
         <div className="mt-8 rounded-[24px] border border-black/10 bg-[#111] p-6 text-white sm:p-7">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6EAEC6]">About the 8+ year guarantee</p>
-          <p className="mt-3 max-w-4xl text-sm leading-7 text-white/55">The 8+ year guarantee is a Car Dash maintenance-backed program tied to the Crystal Serum Ultra package. The vehicle must remain enrolled in the required maintenance program and follow the care requirements provided at delivery. We confirm the program terms before the coating is installed.</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#6EAEC6]">Ethos 10-year limited manufacturer warranty</p>
+          <p className="mt-3 max-w-4xl text-sm leading-7 text-white/55">The Elite package uses a coating rated by Ethos for up to 10 years. This is not an unconditional Car Dash guarantee. Register the vehicle with Ethos within 30 days of application, document hand washing every 1–2 weeks with a coating-safe pH-neutral shampoo, use a compatible topper every 4–6 weeks, perform iron/fallout decontamination every six months, and complete the annual warranty check-in. Keep the vehicle dry for 12–24 hours after application, allow three days for full cure, and avoid washing for seven days. Coverage is subject to the manufacturer’s current terms and exclusions. We can assist with registration and maintenance planning.</p>
+          <a href="https://ethoscarcare.com/pages/warranty" target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold">Read Ethos warranty terms and register</a>
         </div>
       </section>
 
