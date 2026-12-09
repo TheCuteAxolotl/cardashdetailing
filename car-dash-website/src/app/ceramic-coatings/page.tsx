@@ -74,7 +74,7 @@ export default function CeramicCoatingsPage() {
             <p className="mt-5 max-w-2xl text-base leading-7 text-black/52">Every coating package starts with a full exterior detail and proper prep. Higher levels add more paint correction and longer-lasting protection.</p>
             <div className="mt-5 flex flex-wrap gap-3">
               <a href="#coating-packages" className="rounded-full bg-[#111] px-5 py-3 text-sm font-semibold text-white">See packages</a>
-              <a href="/quote?service=ceramic-coating" className="rounded-full bg-[#6EAEC6] px-5 py-3 text-sm font-semibold text-white">Get exact quote</a>
+              <a href="/quote?package=Ceramic%20Coating" className="rounded-full bg-[#6EAEC6] px-5 py-3 text-sm font-semibold text-white">Get exact quote</a>
               <a href="/#book" className="rounded-full border border-black/12 px-5 py-3 text-sm font-semibold">Book</a>
             </div>
           </div>
@@ -128,7 +128,7 @@ export default function CeramicCoatingsPage() {
                   ))}
                 </div>
 
-                <a href={`/quote?service=${encodeURIComponent(pkg.name)}`} className="mt-6 inline-flex w-full justify-center rounded-full bg-[#111] px-5 py-3 text-sm font-bold text-white">Get exact quote</a>
+                <a href={`/quote?package=${encodeURIComponent(pkg.name)}`} className="mt-6 inline-flex w-full justify-center rounded-full bg-[#111] px-5 py-3 text-sm font-bold text-white">Get exact quote</a>
               </div>
             </article>
           ))}
