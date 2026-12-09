@@ -13,6 +13,7 @@ export type PricingPackage = {
 };
 
 export type PricingPageConfig = {
+  interiorSpecialtyRevision?: number;
   eyebrow: string;
   title: string;
   body: string;
@@ -30,10 +31,11 @@ export const VEHICLE_LABELS: Record<VehicleClass, string> = {
 
 export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior", PricingPageConfig> = {
   packages: {
+    interiorSpecialtyRevision: 1,
     eyebrow: "Car Detailing Packages",
     title: "Pick the detail that fits your car.",
     body: "Choose your vehicle size, compare what’s included, and pick the level your car actually needs.",
-    priceNote: "These prices cover normal vehicle conditions. If there’s extreme pet hair, biohazards, heavy stains, lots of adhesive, or restoration work, we’ll quote that separately before we start.",
+    priceNote: "These prices cover normal vehicle conditions. Steam and extraction depend on material suitability. Heavy pet hair, headliner cleaning, heavy stains, severe odors, biohazards and restoration are add-ons or require a separate quote. Results vary with condition.",
     packages: [
       {
         id: "essential",
@@ -41,7 +43,7 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
         name: "Essential Detail",
         description: "Inside and out for cars that are already kept up: a full vacuum, wiped-down surfaces and glass, then a foam and hand wash with a gloss finish.",
         ctaLabel: "Book Essential Detail",
-        prices: { coupe: 149, sedan: 179, truckSuv: 189 },
+        prices: { coupe: 149, sedan: 179, truckSuv: 199 },
         features: [
           "Full interior vacuum",
           "Seats, dash, console, door panels and cup holders cleaned",
@@ -59,11 +61,11 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
         id: "complete",
         tier: "Full Detail",
         name: "Full Detail",
-        description: "For daily drivers with real life inside. Carpets and mats deep cleaned, light stains treated and surfaces disinfected, plus a two-stage wash and spray protection outside.",
+        description: "For everyday buildup: targeted steam cleaning, spot shampooing and extraction, light stain treatment, and a two-stage exterior wash with spray protection.",
         badge: "Most Popular",
         featured: true,
         ctaLabel: "Book Full Detail",
-        prices: { coupe: 209, sedan: 239, truckSuv: 269 },
+        prices: { coupe: 239, sedan: 269, truckSuv: 299 },
         features: [
           "Everything in Essential",
           "Thorough interior vacuum and deeper crevice work",
@@ -71,7 +73,9 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
           "Dashboard, console, cup holders and door pockets detailed",
           "Carpet and floor mats deep cleaned",
           "Light stain treatment",
-          "Interior surfaces disinfected",
+          "Targeted steam cleaning on compatible surfaces",
+          "Spot carpet and fabric seat shampooing and extraction",
+          "Leather deep cleaning and compatible interior UV protection",
           "Air vents detailed",
           "Trunk or cargo area vacuumed",
           "Moderate crumbs and kid mess cleaned",
@@ -84,11 +88,16 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
         id: "signature",
         tier: "Signature",
         name: "Signature Detail",
-        description: "Our most complete detail. Everything in the Full Detail, plus iron and clay decontamination, a one-step machine polish and ceramic sealant protection.",
+        description: "Our most complete detail: comprehensive interior shampooing and extraction, steam cleaning, odor-source cleaning, and exterior paint enhancement with ceramic sealant.",
         ctaLabel: "Book Signature Detail",
-        prices: { coupe: 389, sedan: 439, truckSuv: 489 },
+        prices: { coupe: 499, sedan: 549, truckSuv: 599 },
         features: [
           "Everything in Full Detail",
+          "Extensive steam cleaning on compatible surfaces",
+          "Full carpet shampoo and extraction",
+          "Full fabric seat shampoo and extraction where suitable",
+          "Moderate stain treatment and odor-source cleaning",
+          "Leather cleaning and protection",
           "Iron decontamination",
           "Clay-bar treatment",
           "One-step machine paint enhancement",
@@ -138,10 +147,11 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
     ],
   },
   interior: {
+    interiorSpecialtyRevision: 1,
     eyebrow: "Interior Detailing",
     title: "From a quick interior refresh to a deep clean.",
     body: "Choose your vehicle size, then pick how much cleaning the interior actually needs.",
-    priceNote: "These prices cover normal conditions for your vehicle size. Extreme pet hair, mold, biohazards, heavy contamination, or lots of personal-item removal will need a custom quote.",
+    priceNote: "These prices cover normal conditions for your vehicle size. Steam and extraction depend on material suitability. Heavy pet hair, headliner cleaning and heavy stains are additional services; severe odors, mold, biohazards and extreme contamination require inspection or specialist referral. Results vary.",
     packages: [
       {
         id: "interior-refresh",
@@ -149,28 +159,28 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
         name: "Interior Refresh",
         description: "A thorough clean for cabins already in good shape: vacuum, dash and console, cupholders and touch points, interior glass and mats.",
         ctaLabel: "Book Interior Refresh",
-        prices: { coupe: 109, sedan: 119, truckSuv: 149 },
+        prices: { coupe: 109, sedan: 129, truckSuv: 149 },
         features: ["Full vacuum", "Dash and console wipe-down", "Cupholders and touch points", "Interior glass", "Light crevice cleaning", "Floor mats", "Final interior check"],
       },
       {
         id: "full-interior",
         tier: "Best Value",
         name: "Full Interior Detail",
-        description: "When the cabin needs more than a tidy-up. Seats, carpets, mats, door panels and vents brushed and cleaned, with protection on compatible surfaces.",
+        description: "Thorough interior cleaning with targeted steam, spot carpet and seat shampooing and extraction, light stain treatment and compatible surface protection.",
         badge: "Most Popular",
         featured: true,
         ctaLabel: "Book Full Interior Detail",
-        prices: { coupe: 169, sedan: 189, truckSuv: 229 },
-        features: ["Everything in Interior Refresh", "Detailed brushing", "Seat cleaning", "Carpet and mat cleaning", "Door panels and jambs", "Vent detailing", "Interior protection on compatible surfaces"],
+        prices: { coupe: 189, sedan: 219, truckSuv: 249 },
+        features: ["Everything in Interior Refresh", "Detailed brushing", "Seat cleaning", "Carpet and mat cleaning", "Door panels and jambs", "Vent detailing", "Targeted steam cleaning on compatible surfaces", "Spot carpet and fabric seat shampooing and extraction", "Light stain treatment", "Leather deep cleaning", "Interior UV protection on compatible surfaces"],
       },
       {
         id: "deep-reset",
         tier: "Deep Clean",
         name: "Deep Interior Reset",
-        description: "For stains, odors and heavy buildup. Carpet extraction, seat shampoo where it applies, and the extra time a neglected interior needs.",
+        description: "A comprehensive interior reset with full carpet and fabric seat shampooing and extraction, extensive steam cleaning, moderate stain treatment and odor-source cleaning.",
         ctaLabel: "Book Deep Interior Reset",
-        prices: { coupe: 239, sedan: 269, truckSuv: 319 },
-        features: ["Everything in Full Interior", "Carpet extraction", "Seat shampoo as applicable", "Heavier stain treatment", "Deep crevice work", "Odor-focused cleaning", "Extended detail time"],
+        prices: { coupe: 299, sedan: 349, truckSuv: 399 },
+        features: ["Everything in Full Interior", "Extensive steam cleaning on compatible surfaces", "Full carpet shampoo and extraction", "Full fabric seat shampoo and extraction where suitable", "Moderate stain treatment", "Deep crevice work", "Odor-source cleaning", "Leather cleaning and protection", "Extended detail time"],
       },
     ],
   },
@@ -222,6 +232,14 @@ export function parsePricingConfig(value: string | null | undefined, fallback: P
     const parsed = JSON.parse(value || "") as PricingPageConfig;
     if (!parsed || !Array.isArray(parsed.packages)) return fallback;
     if (shouldMigrateLegacyPackageMenu(parsed, fallback)) return DEFAULT_PRICING_PAGES.packages;
+    if (fallback.interiorSpecialtyRevision === 1 && parsed.interiorSpecialtyRevision !== 1) {
+      // Upgrade the agreed standard menu once; retain custom packages and other settings.
+      const updated = parsed.packages.map(pkg => {
+        const standard = fallback.packages.find(item => item.id === pkg.id);
+        return standard ? { ...pkg, prices: standard.prices, features: standard.features, description: standard.description } : pkg;
+      });
+      return { ...parsed, interiorSpecialtyRevision: 1, priceNote: fallback.priceNote, packages: updated };
+    }
     return parsed;
   } catch {
     return fallback;
