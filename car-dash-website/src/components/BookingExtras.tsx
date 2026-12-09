@@ -59,9 +59,14 @@ function addOnIcon(addOn: BookingAddOn) {
 
 /** Short plain-language answers for the ⓘ button. Unknown add-ons show only time. */
 const ADD_ON_INFO: Record<string, string> = {
+  "steam-cleaning": "Targeted steam cleaning on compatible hard surfaces and crevices. Not a sterilization service.",
+  "single-seat-extraction": "Shampoo and extraction for one suitable fabric seat.",
+  "headliner-cleaning": "Low-moisture, material-safe headliner cleaning; no saturation or aggressive steam.",
+  "salt-stain-removal": "Targeted treatment of winter salt buildup on compatible carpets and mats.",
+  "enzyme-odor": "Targeted enzyme treatment for suitable organic odor sources; results depend on contamination.",
   "pet-hair": "Pulls embedded pet hair out of carpets, mats and cloth seats.",
   "seat-shampoo": "Shampoo and extraction for cloth seats to lift dirt, spills and light stains.",
-  "carpet-extraction": "Hot-water extraction for carpets and mats when a vacuum isn't enough.",
+  "carpet-extraction": "Carpet shampooing and water extraction for compatible carpets and mats when a vacuum isn't enough.",
   "heavy-stains": "Extra time and treatment for set-in stains like coffee, makeup or food.",
   "leather-protection": "Conditions and protects leather after cleaning so it stays soft.",
   "odor-treatment": "Targets everyday odors at the source, not just with fragrance.",
