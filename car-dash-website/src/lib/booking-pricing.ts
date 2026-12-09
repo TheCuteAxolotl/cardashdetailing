@@ -8,6 +8,7 @@ export type BookingAddOn = {
 };
 
 export type BookingPricingConfig = {
+  interiorSpecialtyRevision?: number;
   headlightStandalonePrice: number;
   headlightStandaloneDuration: number;
   serviceDurations: Record<string, number>;
@@ -35,15 +36,21 @@ export const STANDALONE_HEADLIGHT_SERVICE_ID = "__headlight_restoration__";
 export const DISCOUNT_CODES_KEY = "discountCodesConfig";
 
 export const DEFAULT_BOOKING_PRICING: BookingPricingConfig = {
+  interiorSpecialtyRevision: 1,
   headlightStandalonePrice: 99,
   headlightStandaloneDuration: 90,
   serviceDurations: {},
   addOns: [
     { id: "pet-hair", name: "Pet Hair Removal", price: 39, active: true },
-    { id: "seat-shampoo", name: "Seat Shampoo", price: 49, active: true },
-    { id: "carpet-extraction", name: "Carpet Extraction", price: 59, active: true },
-    { id: "heavy-stains", name: "Heavy Stain Removal", price: 69, active: true },
-    { id: "leather-protection", name: "Leather Protection", price: 39, active: true },
+    { id: "seat-shampoo", name: "Fabric Seat Shampoo & Extraction", price: 69, durationMinutes: 60, active: true },
+    { id: "carpet-extraction", name: "Carpet Shampoo & Extraction", price: 79, durationMinutes: 75, active: true },
+    { id: "heavy-stains", name: "Heavy Stain Treatment", price: 49, durationMinutes: 60, active: true },
+    { id: "leather-protection", name: "Leather Deep Cleaning & Protection", price: 59, durationMinutes: 45, active: true },
+    { id: "steam-cleaning", name: "Targeted Steam Cleaning", price: 39, durationMinutes: 30, active: true },
+    { id: "single-seat-extraction", name: "Single Fabric Seat Extraction", price: 29, durationMinutes: 30, active: true },
+    { id: "headliner-cleaning", name: "Headliner Cleaning", price: 49, durationMinutes: 45, active: true },
+    { id: "salt-stain-removal", name: "Winter Salt Stain Removal", price: 49, durationMinutes: 45, active: true },
+    { id: "enzyme-odor", name: "Targeted Enzyme Odor Treatment", price: 59, durationMinutes: 45, active: true },
     { id: "odor-treatment", name: "General Odor Treatment", price: 89, durationMinutes: 90, active: true },
     { id: "odor-smoke", name: "Smoke Odor Treatment", price: 149, durationMinutes: 150, active: true },
     { id: "odor-severe", name: "Severe Odor Restoration (from $199)", price: 199, durationMinutes: 240, quoteRequired: true, active: true },
@@ -80,6 +87,14 @@ export function parseBookingPricingConfig(value: string | null | undefined): Boo
         quoteRequired: item?.quoteRequired === true,
       }))
       .filter((item) => item.name && item.price >= 0);
+    if (parsed.interiorSpecialtyRevision !== 1) {
+      const revisedIds = ["seat-shampoo", "carpet-extraction", "heavy-stains", "leather-protection", "steam-cleaning", "single-seat-extraction", "headliner-cleaning", "salt-stain-removal", "enzyme-odor"];
+      for (const item of DEFAULT_BOOKING_PRICING.addOns.filter(item => revisedIds.includes(item.id))) {
+        const index = addOns.findIndex(existing => existing.id === item.id);
+        if (index === -1) addOns.push({ ...item });
+        else addOns[index] = { ...addOns[index], name: item.name, price: item.price, durationMinutes: addOns[index].durationMinutes ?? item.durationMinutes };
+      }
+    }
     // Upgrade the legacy $49 odor entry without removing other owner edits.
     const legacy = addOns.find((item) => item.id === "odor-treatment");
     if (legacy && legacy.name === "Odor Treatment" && legacy.price === 49) {
@@ -99,6 +114,7 @@ export function parseBookingPricingConfig(value: string | null | undefined): Boo
         .map(([key, value]) => [key, Math.ceil(Number(value) / 15) * 15])
     );
     return {
+      interiorSpecialtyRevision: 1,
       headlightStandalonePrice: safeNumber(parsed.headlightStandalonePrice, DEFAULT_BOOKING_PRICING.headlightStandalonePrice),
       headlightStandaloneDuration: Number.isFinite(Number(parsed.headlightStandaloneDuration)) && Number(parsed.headlightStandaloneDuration) >= 15
         ? Math.min(960, Math.ceil(Number(parsed.headlightStandaloneDuration) / 15) * 15)
