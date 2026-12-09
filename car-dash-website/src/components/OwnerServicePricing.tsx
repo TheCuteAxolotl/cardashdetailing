@@ -43,7 +43,7 @@ export default function OwnerServicePricing({ value, onChange, source, loading, 
   allowKeep: boolean;
 }) {
   const services = source ? catalogServices(source, value.vehicleClass) : [];
-  const addOns = source ? catalogAddOns(source) : [];
+  const addOns = source ? catalogAddOns(source, value.serviceKey) : [];
   const groups = [...new Set(services.map((item) => item.group))];
   const keeping = value.serviceKey === KEEP_SERVICE_KEY;
   const custom = value.serviceKey === CUSTOM_SERVICE_KEY;
@@ -78,7 +78,7 @@ export default function OwnerServicePricing({ value, onChange, source, loading, 
         <select
           className={`${input} mt-2`}
           value={value.serviceKey}
-          onChange={(event) => onChange({ serviceKey: event.target.value, pricingMode: event.target.value === CUSTOM_SERVICE_KEY ? "custom" : value.pricingMode })}
+          onChange={(event) => onChange({ serviceKey: event.target.value, pricingMode: event.target.value === CUSTOM_SERVICE_KEY ? "custom" : value.pricingMode, addOnIds: source ? value.addOnIds.filter(id => catalogAddOns(source, event.target.value).some(item => item.id === id)) : [] })}
           required
         >
           {allowKeep && <option value={KEEP_SERVICE_KEY}>Keep requested: {value.serviceName}{value.quotedPrice ? ` (${money(Number(value.quotedPrice))})` : ""}</option>}
