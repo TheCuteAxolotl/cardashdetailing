@@ -1,7 +1,7 @@
 // Shared by the owner booking form (browser), the booking APIs and invoice
 // creation. Pure functions only: no database access, safe to bundle client-side.
 import { DEFAULT_PRICING_PAGES, VEHICLE_LABELS, parsePricingConfig, type VehicleClass } from "@/lib/pricing-config";
-import { parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, type BookingAddOn } from "@/lib/booking-pricing";
+import { addOnIncludedInPackage, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, type BookingAddOn } from "@/lib/booking-pricing";
 import { recommendedServiceMinutes, totalBookingMinutes } from "@/lib/booking-duration";
 
 /** The saved site-content values the catalog is built from. */
@@ -71,8 +71,9 @@ export function catalogServices(source: CatalogSource, vehicleClass: VehicleClas
   return services;
 }
 
-export function catalogAddOns(source: CatalogSource): BookingAddOn[] {
-  return parseBookingPricingConfig(source.bookingPricingConfig).addOns.filter((item) => item.active && item.price >= 0);
+export function catalogAddOns(source: CatalogSource, serviceKey?: string): BookingAddOn[] {
+  const [type, page, packageId] = (serviceKey || "").split(":");
+  return parseBookingPricingConfig(source.bookingPricingConfig).addOns.filter((item) => item.active && item.price >= 0 && !(type === "package" && addOnIncludedInPackage(page, packageId, item.id)));
 }
 
 export type OwnerPricingInput = {
@@ -125,7 +126,7 @@ export function resolveOwnerPricing(input: OwnerPricingInput, source: CatalogSou
     }
   }
 
-  const available = catalogAddOns(source);
+  const available = catalogAddOns(source, serviceKey);
   const requested = Array.isArray(input.addOnIds) ? input.addOnIds.map(String).slice(0, 40) : [];
   const addOns: BookingAddOn[] = [];
   for (const id of new Set(requested)) {
