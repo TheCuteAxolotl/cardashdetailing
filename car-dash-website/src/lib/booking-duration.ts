@@ -18,7 +18,7 @@ export function normalizeServiceMinutes(value: unknown, fallback = 180) {
 const PACKAGE_MINUTES: Record<string, [number, number, number]> = {
   "packages:essential": [150, 180, 210],
   "packages:complete": [240, 270, 300],
-  "packages:signature": [360, 420, 480],
+  "packages:signature": [420, 480, 540],
   "interior:interior-refresh": [90, 120, 150],
   "interior:full-interior": [180, 210, 240],
   "interior:deep-reset": [240, 300, 360],
