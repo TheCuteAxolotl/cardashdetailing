@@ -7,7 +7,7 @@ const productGroups = [
   ["Wash chemistry", "Koch-Chemie Gentle Snow Foam", "Foam and wash soap for maintenance washes and safe contact washing."],
   ["Wheels", "Koch-Chemie Magic Wheel Cleaner", "A dedicated wheel cleaner for brake dust, road grime, and contamination."],
   ["Paint correction", "Koch-Chemie polishing system", "Compounds, polishes, and pads matched to the paint instead of one setup for every car."],
-  ["Protection", "GYEON + Gtechniq", "Ceramic coatings and protection products selected for the package and surface."],
+  ["Protection", "GYEON + Gtechniq + Ethos", "Ceramic coatings and protection products selected for the package and surface."],
 ] as const;
 
 export default function ProductsWeUsePage() {
@@ -18,7 +18,7 @@ export default function ProductsWeUsePage() {
           <div className="flex flex-col justify-center py-5 lg:py-10">
             <p className="text-xs font-bold uppercase tracking-[.22em] text-[#6EAEC6]">Products we use</p>
             <h1 className="mt-4 text-5xl font-semibold leading-[.93] tracking-[-.06em] sm:text-6xl">The products behind the detail.</h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-black/52">Koch-Chemie is one of our main lines, along with GYEON, Gtechniq, and other products when the job calls for them.</p>
+            <p className="mt-5 max-w-xl text-base leading-7 text-black/52">Koch-Chemie is one of our main lines, along with GYEON, Gtechniq, Ethos, and other products when the job calls for them.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="/#prices" className="rounded-full bg-[#111] px-5 py-3 text-sm font-semibold text-white">See prices</a>
               <a href="/#book" className="rounded-full bg-[#6EAEC6] px-5 py-3 text-sm font-semibold text-white">Book now</a>

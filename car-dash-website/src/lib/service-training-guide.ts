@@ -80,7 +80,7 @@ export const TRAINING_GUIDES: Record<string, TrainingGuide> = {
     "Inspect correction under lighting, remove compatible polish residue and apply agreed protection.",
     "Finish wheels and exterior glass and explain realistic maintenance expectations."
   ]),
-  "ceramic": guide("Ceramic Coating", "Prep, correction and controlled ceramic application", ["Wash and decontamination tools", "DA polisher", "Panel prep", "Gyeon/Gtechniq coating and applicators", "Proper lighting, gloves, temperature/humidity monitoring"], [
+  "ceramic": guide("Ceramic Coating", "Prep, correction and controlled ceramic application", ["Wash and decontamination tools", "DA polisher", "Panel prep", "GYEON/Gtechniq/Ethos coating and applicators", "Proper lighting, gloves, temperature/humidity monitoring"], [
     "Confirm coating authenticity, chosen product, manufacturer's current application directions and realistic durability expectations.",
     "Wash and remove tar, iron fallout and bonded contaminants using compatible chemistry; dry all seams and trim.",
     "Assess paint and perform quoted correction. Inspect under suitable lighting and avoid excessive material removal.",
@@ -247,7 +247,7 @@ export function findTrainingGuide(name: string, id = ""): TrainingGuide {
   if (/carpet.*extract|carpet.*shampoo/.test(key)) return TRAINING_GUIDES["carpet-extraction"];
   if (/stain/.test(key)) return TRAINING_GUIDES["heavy-stain"];
   if (/marine|boat/.test(key)) return TRAINING_GUIDES.marine;
-  if (/ceramic.*coat|mohs|syncro|gtechniq/.test(key)) return TRAINING_GUIDES.ceramic;
+  if (/ceramic.*coat|mohs|syncro|gtechniq|ethos|graphene matrix/.test(key)) return TRAINING_GUIDES.ceramic;
   if (/paint.*correction|2.step|3.step/.test(key)) return TRAINING_GUIDES["paint-correction"];
   if (/signature/.test(key)) return TRAINING_GUIDES.signature;
   if (/essential/.test(key)) return TRAINING_GUIDES.essential;

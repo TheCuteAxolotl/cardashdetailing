@@ -5,14 +5,14 @@ import { breadcrumbSchema, pageMetadata, serviceSchema } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: 'Ceramic Coating in South Elgin, IL',
-  description: 'Professional ceramic coating preparation and protection using GYEON and Gtechniq systems. Mobile coating services from Car Dash Detailing in South Elgin and nearby suburbs.',
+  description: 'Professional ceramic coating preparation and protection using GYEON, Gtechniq and Ethos systems. Mobile coating services from Car Dash Detailing in South Elgin and nearby suburbs.',
   path: "/ceramic-coatings",
-  keywords: ['ceramic coating South Elgin', 'GYEON coating South Elgin', 'Gtechniq coating Illinois'],
+  keywords: ['ceramic coating South Elgin', 'GYEON coating South Elgin', 'Gtechniq coating Illinois', 'Ethos Graphene Matrix PRO South Elgin', '10-year ceramic coating South Elgin'],
 });
 
 const schema = serviceSchema({
   name: 'Ceramic Coating',
-  description: 'Professional ceramic coating preparation and protection using GYEON and Gtechniq systems.',
+  description: 'Professional ceramic coating preparation and protection using GYEON, Gtechniq and Ethos systems.',
   path: "/ceramic-coatings",
   serviceType: 'Ceramic coating',
 });
