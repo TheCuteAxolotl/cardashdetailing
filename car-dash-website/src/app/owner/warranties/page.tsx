@@ -28,8 +28,8 @@ const input = "w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 o
 export default function WarrantyPage() {
   const [items, setItems] = useState<Warranty[]>([]);
   const [vehicleId, setVehicleId] = useState("");
-  const [coating, setCoating] = useState("Gyeon / Ceramic Coating");
-  const [years, setYears] = useState("5");
+  const [coating, setCoating] = useState("GYEON Mohs");
+  const [years, setYears] = useState("3");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -109,13 +109,20 @@ export default function WarrantyPage() {
               </option>
             ))}
           </select>
-          <input className={input} value={coating} onChange={(event) => setCoating(event.target.value)} placeholder="Coating system" />
+          <input className={input} value={coating} onChange={(event) => setCoating(event.target.value)} placeholder="Coating system" list="coating-systems" />
+          <datalist id="coating-systems">
+            <option value="GYEON Mohs" />
+            <option value="Gtechniq CSL + EXO v5" />
+            <option value="Ethos Graphene Matrix PRO V3.0" />
+          </datalist>
           <select className={input} value={years} onChange={(event) => setYears(event.target.value)}>
             <option value="2">2 years</option>
             <option value="3">3 years</option>
             <option value="5">5 years</option>
-            <option value="8">8 years</option>
+            <option value="8">8 years (legacy)</option>
+            <option value="10">10 years (Ethos limited warranty)</option>
           </select>
+          { /ethos|graphene matrix/i.test(coating) && <p className="md:col-span-2 text-sm leading-6 text-white/60">Ethos coverage requires VIN registration within 30 days and documented maintenance. <a className="underline" href="https://ethoscarcare.com/pages/warranty" target="_blank" rel="noopener noreferrer">Register with Ethos and review terms</a>. Record the manufacturer warranty ID in the notes once confirmed. This internal record does not activate manufacturer coverage.</p> }
           <input type="date" className={input} value={date} onChange={(event) => setDate(event.target.value)} />
           <textarea className={`${input} md:col-span-2`} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Install notes / maintenance requirements" />
           <button className="rounded-full bg-[#6EAEC6] px-6 py-3 font-semibold text-[#0B1822]">Create warranty record</button>
