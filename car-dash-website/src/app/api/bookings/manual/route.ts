@@ -64,8 +64,6 @@ export async function POST(request: NextRequest) {
     const ownerNotes = clean(body.notes, 2000);
     const customerPhone = clean(body.customerPhone, 60);
     const normalizedPhone = normalizePhoneNumber(customerPhone);
-    // Send by email and by SMS when the customer's documented consent permits it.
-    const sendConfirmation = body.sendConfirmationSms !== false && body.sendConfirmation !== false;
     if (customerPhone && !normalizedPhone) {
       return NextResponse.json({ error: "Enter a valid customer phone number." }, { status: 400 });
     }
@@ -109,9 +107,9 @@ export async function POST(request: NextRequest) {
     }
     // A confirmed manual booking is saved even if sending fails. Report each
     // channel's real result so the dashboard never claims a failed send worked.
-    let confirmationSms: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
-    let confirmationEmail: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "disabled" };
-    if (sendConfirmation) {
+    let confirmationSms: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "not_attempted" };
+    let confirmationEmail: { status: "sent" | "failed" | "skipped"; reason?: string } = { status: "skipped", reason: "not_attempted" };
+    {
       try {
         const result = await notifyBooking(booking, "booking_confirmed", { manual: true, actorId: auth?.id || null, verbalEnrollment: verbalConsentRecorded });
         const map = (r: { status: string; reason?: string }) => ({ status: (r.status === "duplicate" ? "sent" : r.status) as "sent" | "failed" | "skipped", reason: r.reason });
