@@ -1,13 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
-export const STANDARD_MAINTENANCE_PLAN = {
-  id: "standard-ceramic-maintenance",
-  name: "Ceramic Maintenance",
-  description: "Monthly ceramic maintenance with Car Dash Detailing.",
-  amountCents: 6000,
-  interval: "month" as const,
-};
+import type { MaintenanceCadence } from "@/lib/maintenance-plans";
+
+export { STANDARD_MAINTENANCE_PLAN } from "@/lib/maintenance-plans";
 
 export type MaintenanceOffer = {
   id: string;
@@ -28,6 +24,7 @@ export type MaintenanceSubscription = {
   offerId: string | null;
   manageToken: string;
   planName: string;
+  billingCadence: MaintenanceCadence;
   amountCents: number;
   customerName: string;
   customerEmail: string;
@@ -92,6 +89,11 @@ export function ensureMaintenanceSchema() {
       `);
 
       await prisma.$executeRawUnsafe(`
+        ALTER TABLE "MaintenanceSubscription"
+          ADD COLUMN IF NOT EXISTS "billingCadence" TEXT NOT NULL DEFAULT 'monthly'
+      `);
+
+      await prisma.$executeRawUnsafe(`
         CREATE UNIQUE INDEX IF NOT EXISTS "MaintenanceSubscription_manageToken_key"
         ON "MaintenanceSubscription"("manageToken")
       `);
@@ -151,6 +153,7 @@ function mapSubscription(row: any): MaintenanceSubscription {
     offerId: row.offerId ? String(row.offerId) : null,
     manageToken: String(row.manageToken),
     planName: String(row.planName),
+    billingCadence: row.billingCadence === "every-two-weeks" ? "every-two-weeks" : "monthly",
     amountCents: Number(row.amountCents || 0),
     customerName: String(row.customerName || ""),
     customerEmail: String(row.customerEmail || ""),
@@ -228,6 +231,7 @@ export async function setMaintenanceOfferActive(id: string, active: boolean) {
 export async function createPendingMaintenanceSubscription(input: {
   offerId?: string | null;
   planName: string;
+  billingCadence: MaintenanceCadence;
   amountCents: number;
   customerName: string;
   customerEmail: string;
@@ -240,10 +244,10 @@ export async function createPendingMaintenanceSubscription(input: {
 
   await prisma.$executeRaw`
     INSERT INTO "MaintenanceSubscription"
-      ("id","offerId","manageToken","planName","amountCents","customerName","customerEmail","customerPhone",
+      ("id","offerId","manageToken","planName","billingCadence","amountCents","customerName","customerEmail","customerPhone",
        "status","cancelAtPeriodEnd","createdAt","updatedAt")
     VALUES
-      (${id},${input.offerId || null},${manageToken},${input.planName},${input.amountCents},
+      (${id},${input.offerId || null},${manageToken},${input.planName},${input.billingCadence},${input.amountCents},
        ${input.customerName},${input.customerEmail.toLowerCase()},${input.customerPhone || null},
        'pending',FALSE,${now},${now})
   `;

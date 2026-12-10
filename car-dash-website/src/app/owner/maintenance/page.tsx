@@ -24,6 +24,7 @@ type Subscription = {
   manageToken: string;
   planName: string;
   amountCents: number;
+  billingCadence: "monthly" | "every-two-weeks";
   customerName: string;
   customerEmail: string;
   customerPhone: string | null;
@@ -251,7 +252,7 @@ export default function OwnerMaintenancePage() {
                   <tr key={item.id} className="border-b border-black/[.055] last:border-0">
                     <td className="px-3 py-4"><p className="font-semibold">{item.customerName}</p><p className="mt-1 text-xs text-black/35">{item.customerEmail}</p></td>
                     <td className="px-3 py-4"><p>{item.planName}</p>{item.stripeSubscriptionId && <p className="mt-1 font-mono text-[10px] text-black/28">{item.stripeSubscriptionId}</p>}</td>
-                    <td className="px-3 py-4 font-semibold">{money(item.amountCents)}</td>
+                    <td className="px-3 py-4 font-semibold">{money(item.amountCents)} / {item.billingCadence === "every-two-weeks" ? "2 weeks" : "mo"}</td>
                     <td className="px-3 py-4"><span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase ${statusStyle(item.status,item.cancelAtPeriodEnd)}`}>{item.cancelAtPeriodEnd ? "canceling" : item.status.replaceAll("_"," ")}</span></td>
                     <td className="px-3 py-4 text-black/45">{item.currentPeriodEnd ? new Date(item.currentPeriodEnd).toLocaleDateString() : "—"}</td>
                     <td className="px-3 py-4">

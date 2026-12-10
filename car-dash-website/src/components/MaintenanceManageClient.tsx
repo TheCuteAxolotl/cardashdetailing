@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 type Subscription = {
   id: string;
   planName: string;
+  billingCadence: "monthly" | "every-two-weeks";
   amountCents: number;
   customerName: string;
   customerEmail: string;
@@ -95,8 +96,8 @@ export default function MaintenanceManageClient({
 
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-white/8 bg-black/18 p-5">
-            <p className="text-[10px] uppercase tracking-[.16em] text-white/28">Monthly payment</p>
-            <p className="mt-2 text-3xl font-semibold tracking-[-.04em]">${(subscription.amountCents / 100).toFixed(2)}</p>
+            <p className="text-[10px] uppercase tracking-[.16em] text-white/28">Recurring payment</p>
+            <p className="mt-2 text-3xl font-semibold tracking-[-.04em]">${(subscription.amountCents / 100).toFixed(2)} <span className="text-sm font-normal text-white/60">/ {subscription.billingCadence === "every-two-weeks" ? "2 weeks" : "month"}</span></p>
           </div>
           <div className="rounded-2xl border border-white/8 bg-black/18 p-5">
             <p className="text-[10px] uppercase tracking-[.16em] text-white/28">
@@ -126,7 +127,7 @@ export default function MaintenanceManageClient({
               type="button"
               disabled={working}
               onClick={() => {
-                if (window.confirm("Stop future monthly renewals after the current billing period?")) void update("cancel");
+                if (window.confirm("Stop future renewals after the current billing period?")) void update("cancel");
               }}
               className="rounded-full border border-red-400/25 bg-red-500/[.06] px-5 py-3 text-sm font-semibold text-red-200 disabled:opacity-45"
             >

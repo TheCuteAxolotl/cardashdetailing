@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  STANDARD_MAINTENANCE_PLAN,
   createPendingMaintenanceSubscription,
   getMaintenanceOfferByToken,
   listMaintenanceSubscriptions,
   updateMaintenanceCheckoutSession,
 } from "@/lib/maintenance";
+import { getPublicMaintenancePlan, STANDARD_MAINTENANCE_PLAN } from "@/lib/maintenance-plans";
 import { createMaintenanceCheckoutSession } from "@/lib/stripe-maintenance";
 import { normalizePhoneNumber } from "@/lib/twilio-sms";
 
@@ -29,11 +29,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please agree to the recurring subscription terms." }, { status: 400 });
     }
 
+    if (offerToken && body.planId !== undefined) {
+      return NextResponse.json({ error: "A private offer cannot be combined with a public plan." }, { status: 400 });
+    }
+    const plan = offerToken ? STANDARD_MAINTENANCE_PLAN : getPublicMaintenancePlan(body.planId);
+    if (!plan) {
+      return NextResponse.json({ error: "Choose an available maintenance plan." }, { status: 400 });
+    }
+    const billingCadence = plan.cadence;
+
     let offerId: string | null = null;
     let shareToken: string | null = null;
-    let planName = STANDARD_MAINTENANCE_PLAN.name;
-    let description = STANDARD_MAINTENANCE_PLAN.description;
-    let amountCents = STANDARD_MAINTENANCE_PLAN.amountCents;
+    let planName: string = plan.name;
+    let description: string = plan.description;
+    let amountCents: number = plan.amountCents;
     let customerName = requestedName;
     let customerEmail = requestedEmail;
     let customerPhone = requestedPhone;
@@ -80,6 +89,7 @@ export async function POST(request: NextRequest) {
       offerId,
       planName,
       amountCents,
+      billingCadence,
       customerName,
       customerEmail,
       customerPhone,
@@ -94,6 +104,7 @@ export async function POST(request: NextRequest) {
       planName,
       description,
       amountCents,
+      billingCadence,
       customerEmail,
     });
 

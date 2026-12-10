@@ -1,3 +1,4 @@
+import { MAINTENANCE_BILLING, type MaintenanceCadence } from "@/lib/maintenance-plans";
 import { getPublicSiteUrl } from "@/lib/twilio-sms";
 import { stripeRequest, type StripeCheckoutSession } from "@/lib/stripe-invoice";
 
@@ -19,6 +20,7 @@ export async function createMaintenanceCheckoutSession(input: {
   planName: string;
   description: string;
   amountCents: number;
+  billingCadence: MaintenanceCadence;
   customerEmail: string;
 }) {
   const site = getPublicSiteUrl();
@@ -34,7 +36,6 @@ export async function createMaintenanceCheckoutSession(input: {
   );
   form.set("client_reference_id", input.subscriptionId);
   form.set("customer_email", input.customerEmail);
-  form.set("payment_method_types[0]", "card");
   form.set("metadata[maintenance_subscription_id]", input.subscriptionId);
   form.set("metadata[maintenance_terms_version]", "2026-10-06");
   if (input.offerId) form.set("metadata[maintenance_offer_id]", input.offerId);
@@ -44,7 +45,9 @@ export async function createMaintenanceCheckoutSession(input: {
 
   form.set("line_items[0][price_data][currency]", "usd");
   form.set("line_items[0][price_data][unit_amount]", String(input.amountCents));
-  form.set("line_items[0][price_data][recurring][interval]", "month");
+  const billing = MAINTENANCE_BILLING[input.billingCadence];
+  form.set("line_items[0][price_data][recurring][interval]", billing.interval);
+  form.set("line_items[0][price_data][recurring][interval_count]", String(billing.intervalCount));
   form.set("line_items[0][price_data][product_data][name]", `Car Dash Detailing · ${input.planName}`);
   form.set("line_items[0][price_data][product_data][description]", input.description.slice(0, 450));
   form.set("line_items[0][quantity]", "1");

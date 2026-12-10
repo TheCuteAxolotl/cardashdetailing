@@ -75,10 +75,10 @@ export default function TermsAndConditionsPage() {
           </section>
 
           <section className="legal-section">
-            <h2 className="text-xl font-semibold text-white">Monthly maintenance subscriptions</h2>
+            <h2 className="text-xl font-semibold text-white">Ceramic maintenance subscriptions</h2>
             <p className="mt-3">
-              Monthly maintenance plans are recurring subscriptions. By enrolling, you authorize the displayed monthly amount to be
-              charged through Stripe each billing period until the subscription is canceled. A subscription may be canceled from the
+              Maintenance plans are recurring subscriptions. By enrolling, you authorize the displayed amount to be charged through
+              Stripe at the interval shown at checkout (monthly or every two weeks) until the subscription is canceled. A subscription may be canceled from the
               private subscription-management page or, when available, from the customer account. Cancellation stops future renewals
               after the current billing period; the subscription remains active through the end of that paid period unless otherwise
               stated. Subscription enrollment does not guarantee a particular appointment date or time, and service scheduling remains
