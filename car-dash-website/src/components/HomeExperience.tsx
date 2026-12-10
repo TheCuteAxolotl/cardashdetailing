@@ -251,7 +251,7 @@ export default function HomeExperience({
             <a href="/exterior-detailing">Exterior only</a>
             <a href="/paint-correction">Paint correction</a>
             <a href="/ceramic-coatings">Ceramic coating</a>
-            <a href="/maintenance">Monthly maintenance</a>
+            <a href="/maintenance">Ceramic maintenance</a>
           </div>
         </div>
       </section>
@@ -260,12 +260,12 @@ export default function HomeExperience({
         <div className="mx-auto grid max-w-[1320px] gap-8 overflow-hidden rounded-[20px] border border-black/[.08] bg-[#171411] p-6 text-white shadow-[0_26px_80px_rgba(23,20,17,.12)] sm:p-8 lg:grid-cols-[1.25fr_.75fr] lg:items-end lg:p-10">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-white/36">Ceramic maintenance membership</p>
-            <h2 className="mt-4 max-w-3xl text-4xl font-semibold leading-[.98] tracking-[-.055em] sm:text-5xl">Keep your coating maintained every month.</h2>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-white/48">A ceramic coating keeps its gloss and water beading when it’s washed the right way. We take care of that every month with coating-safe products, so road salt and pollen never get the chance to build up. One monthly charge, and you can cancel future renewals yourself anytime.</p>
-            <a href="/maintenance" className={styles.goldButton}>Join monthly maintenance</a>
+            <h2 className="mt-4 max-w-3xl text-4xl font-semibold leading-[.98] tracking-[-.055em] sm:text-5xl">Keep your ceramic coating clean between details.</h2>
+            <p className="mt-5 max-w-2xl text-sm leading-7 text-white/48">Get a coating-safe wash at the schedule that works for you: monthly or every two weeks. You can manage or cancel future renewals online.</p>
+            <a href="/maintenance" className={styles.goldButton}>See maintenance plans</a>
           </div>
           <div className="border-t border-white/10 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <div className="flex items-end gap-2"><span className="text-6xl font-semibold tracking-[-.07em] text-[#e5c995]">$60</span><span className="pb-2 text-sm text-white/38">/ month</span></div>
+            <div className="flex items-end gap-2"><span className="text-6xl font-semibold tracking-[-.07em] text-[#e5c995]">$60</span><span className="pb-2 text-sm text-white/38">per wash · monthly or every 2 weeks</span></div>
             <p className="mt-3 text-xs leading-5 text-white/32">Recurring billing through Stripe. Customers can manage or cancel future renewals themselves.</p>
           </div>
         </div>

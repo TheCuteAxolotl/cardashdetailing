@@ -128,7 +128,7 @@ export async function POST(
       message:
         action === "cancel"
           ? "Your subscription will end after the current billing period."
-          : "Your subscription will continue renewing monthly.",
+          : "Your subscription will continue renewing on your plan’s schedule.",
     });
   } catch (error) {
     console.error("Maintenance subscription update failed:", error);
