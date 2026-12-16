@@ -1,5 +1,6 @@
 "use client";
 import SendPhotos from "@/components/SendPhotos";
+import { sendMessageRequest } from "@/lib/send-message-request";
 import MessageBookingForm from "@/components/MessageBookingForm";
 import BusinessCallButton from "@/components/BusinessCallButton";
 
@@ -255,13 +256,7 @@ export default function StaffSmsInbox({
     setReplyNotes((current) => ({ ...current, [phone]: "" }));
 
     try {
-      const response = await fetch("/api/sms/unmatched/reply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, message }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Could not send text.");
+      await sendMessageRequest("/api/sms/unmatched/reply", { phone, message });
 
       setReplyDrafts((current) => ({ ...current, [phone]: "" }));
       setReplyNotes((current) => ({ ...current, [phone]: "Sent as SMS." }));
@@ -285,13 +280,7 @@ export default function StaffSmsInbox({
     setNewTextNote("");
 
     try {
-      const response = await fetch("/api/sms/unmatched/reply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, message }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Could not send text.");
+      const payload = await sendMessageRequest("/api/sms/unmatched/reply", { phone, message });
 
       const sentPhone = payload?.message?.toPhone || phone;
       setNewPhone("");
