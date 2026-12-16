@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SendPhotos from "@/components/SendPhotos";
+import { sendMessageRequest } from "@/lib/send-message-request";
 import SmsAttachments from "@/components/SmsAttachments";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 import DeleteMessageButton from "@/components/DeleteMessageButton";
@@ -57,9 +58,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
     if (!draft.trim() || busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(sendUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: draft, ...(kind === "sms" ? { phone: id } : {}) }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not send message.");
+      const data = await sendMessageRequest(sendUrl, { message: draft, ...(kind === "sms" ? { phone: id } : {}) });
       followLatest.current = true; setDraft(""); setNotice(data.warning || data.summary || "Message sent."); refresh();
     } catch (error) { setError(error instanceof Error ? error.message : "Could not send message."); }
     finally { setBusy(false); }

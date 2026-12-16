@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { normalizePhoneNumber, sendTransactionalSms } from "@/lib/twilio-sms";
-import { smsConsentStatus } from "@/lib/notify/consent";
+import { smsConsentStatus, phoneHasOptedOut, recordManualVerbalConsent, verbalSmsEnabled, VERBAL_SMS_SCRIPT, VERBAL_SMS_DISCLOSURE_VERSION } from "@/lib/notify/consent";
 import { notifyTeamMessage } from "@/lib/notify/message-notices";
 
 export const runtime = "nodejs";
@@ -17,6 +17,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Staff access required." }, { status: 403 });
     }
 
+    const origin = request.headers.get("origin");
+    if (request.headers.get("sec-fetch-site") === "cross-site" || (origin && origin !== request.nextUrl.origin)) {
+      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    }
     await ensureBookingChatSchema();
 
     const payload = await request.json().catch(() => ({}));
@@ -43,17 +47,33 @@ export async function POST(request: NextRequest) {
     const customerTextedUs = Boolean(latestInbound) || Boolean(await prisma.quoteMessage.findFirst({
       where: { sender: "customer", externalSid: { not: null }, thread: { guestPhone: phone } }, select: { id: true },
     }));
-    if (consent.reason === "opted_out") {
+    if (consent.reason === "opted_out" || await phoneHasOptedOut(phone)) {
       return NextResponse.json({ error: "This customer replied STOP and can't be texted. Email them from their booking or quote instead." }, { status: 409 });
     }
+    // A released number cannot be used on the strength of an old conversation.
+    const release = await prisma.siteContent.findUnique({ where: { key: "phone_released_at_" + phone }, select: { value: true } });
+    if (!consent.eligible && (consent.reason === "number_released" || Number(release?.value || 0) > 0)) {
+      return NextResponse.json({ error: "This number was released. Verify the customer's current number and have them opt in directly." }, { status: 409 });
+    }
+    let recordedPermission = false;
     if (!consent.eligible && !customerTextedUs) {
-      return NextResponse.json({ error: "This number hasn't agreed to texts and hasn't texted us. Message them from their booking or quote so they get an email instead." }, { status: 409 });
+      const canRecord = Boolean(auth?.id) && verbalSmsEnabled() && !consent.optOutAt && ["unknown", "not_selected"].includes(consent.state);
+      if (!canRecord) {
+        return NextResponse.json({ error: "Texting is unavailable for this number. Ask the customer to opt in directly or use email." }, { status: 409 });
+      }
+      if (payload.verbalPermission?.agreed !== true || payload.verbalPermission?.version !== VERBAL_SMS_DISCLOSURE_VERSION) {
+        return NextResponse.json({ error: "Customer permission is not on file.", consentRequired: { script: VERBAL_SMS_SCRIPT, version: VERBAL_SMS_DISCLOSURE_VERSION } }, { status: 409 });
+      }
+      recordedPermission = await recordManualVerbalConsent({ phone, actorId: auth!.id, disclosureVersion: payload.verbalPermission.version });
+      if (!recordedPermission || !(await smsConsentStatus(phone, null)).eligible) {
+        return NextResponse.json({ error: "Permission could not be recorded. Check the customer's communication preferences." }, { status: 409 });
+      }
     }
 
     const sms = await sendTransactionalSms({
       to: phone,
       body: `Car Dash Detailing: ${message}`,
-      includeOptOutLine: false,
+      includeOptOutLine: recordedPermission,
       mediaUrls: await mmsPhotoUrls(attachments),
     });
 

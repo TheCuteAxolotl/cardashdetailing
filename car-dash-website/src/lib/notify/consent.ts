@@ -21,7 +21,7 @@ export function verbalSmsEnabled() {
   return process.env.SMS_VERBAL_OPT_IN_APPROVED !== "false";
 }
 
-export async function recordManualVerbalConsent(input: { phone: string; bookingId: string; actorId: string; disclosureVersion: string }) {
+export async function recordManualVerbalConsent(input: { phone: string; bookingId?: string; actorId: string; disclosureVersion: string }) {
   if (!verbalSmsEnabled() || input.disclosureVersion !== VERBAL_SMS_DISCLOSURE_VERSION) return false;
   const phone = normalizePhoneNumber(input.phone);
   if (!phone) return false;
@@ -29,7 +29,7 @@ export async function recordManualVerbalConsent(input: { phone: string; bookingI
   const id = randomUUID();
   const inserted = await prisma.$executeRaw`
     INSERT INTO "CommConsentEvent" ("id","phone","scope","action","source","disclosureVersion","bookingId","actorId","note")
-    SELECT ${id}, ${phone}, 'transactional_sms', 'opt_in', 'manual_verbal_opt_in', ${VERBAL_SMS_DISCLOSURE_VERSION}, ${input.bookingId}, ${input.actorId}, 'Customer personally answered yes to the verbal disclosure.'
+    SELECT ${id}, ${phone}, 'transactional_sms', 'opt_in', 'manual_verbal_opt_in', ${VERBAL_SMS_DISCLOSURE_VERSION}, ${input.bookingId || null}, ${input.actorId}, 'Customer personally answered yes to the verbal disclosure.'
     WHERE NOT EXISTS (SELECT 1 FROM "CommConsentEvent" WHERE "phone" = ${phone} AND "scope" = 'transactional_sms' AND "action" = 'opt_out')
       AND NOT EXISTS (SELECT 1 FROM "SiteContent" WHERE "key" = ${"phone_released_at_" + phone})`;
   return inserted > 0;
