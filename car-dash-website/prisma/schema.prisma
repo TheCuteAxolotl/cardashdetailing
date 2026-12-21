@@ -173,10 +173,17 @@ model QuoteMessage {
 
 model Warranty {
   id             String   @id @default(cuid())
-  userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicleId      String
-  vehicle        Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId      String?
+  vehicle        Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  bookingId      String?
+  customerName   String?
+  customerEmail  String?
+  vehicleYear    String?
+  vehicleMake    String?
+  vehicleModel   String?
+  vehicleTrim    String?
   coatingName    String
   durationYears  Int
   installedAt    DateTime
@@ -345,3 +352,4 @@ model DetailJobPhoto {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   @@index([jobId], map: "DetailJobPhoto_job")
 }
+

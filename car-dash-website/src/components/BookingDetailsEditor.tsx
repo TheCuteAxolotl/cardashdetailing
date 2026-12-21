@@ -9,6 +9,7 @@ import { bookingOwnerNotes, bookingServiceAddress } from "@/lib/booking-owner-de
 export type EditableBooking = {
   fieldWork?: {state:string;lead:string;team:string};
   id: string;
+  bookingNumber?: string;
   serviceName: string;
   customerName: string;
   customerPhone: string;
@@ -285,3 +286,4 @@ export default function BookingDetailsEditor({
     </div>
   );
 }
+

@@ -1,4 +1,5 @@
 "use client";
+import OwnerQuickBookingActions from "@/components/OwnerQuickBookingActions";
 import FieldOverview from "@/components/FieldOverview";
 import FeatureGrid from "@/components/FeatureGrid";
 
@@ -87,6 +88,7 @@ export default function OwnerDashboard(){
  ];
  return <>
    <div className="flex flex-wrap gap-4 bg-neutral-900 px-4 py-3 text-sm text-white"><a href="/owner/inspection">{data.bookings.filter(b=>b.fieldWork?.state==="awaiting_review").length} awaiting review</a><a href="/owner/teams">Manage teams</a><a href="/owner/deleted-history">Change history</a></div>
+   <OwnerQuickBookingActions bookings={data.bookings} today={today} loaded={loaded} onEdit={setEditor} onRefresh={load} />
    <FieldOverview />
    <MobileOwnerDashboard
      bookings={data.bookings}
@@ -190,3 +192,4 @@ export default function OwnerDashboard(){
    {editor&&<BookingDetailsEditor key={editor.id} booking={editor} onClose={()=>setEditor(null)} onSaved={load}/>}
  </>;
 }
+

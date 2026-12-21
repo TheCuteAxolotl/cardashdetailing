@@ -263,6 +263,21 @@ export default function OwnerBookings() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("convert");
+    if (!id) return;
+    const booking = bookings.find(b => b.id === id && b.status === "pending");
+    if (booking) {
+      setConvertingId(booking.id);
+      setManual({...EMPTY_MANUAL,...booking,serviceKey:KEEP_SERVICE_KEY,conditionTags:conditionTagsFromNotes(booking.notes),vehicleTrim:booking.vehicleTrim||"",preferredDate:booking.preferredDate||"",preferredTime:normalizeBookingTime(booking.preferredTime)||"",quotedPrice:booking.quotedPrice==null?"":String(booking.quotedPrice),notes:booking.notes||""});
+      setShowManual(true);
+    } else setMessage("This booking is no longer pending or was not found.");
+    params.delete("convert");
+    window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params.toString():""));
+  }, [loading, bookings]);
+
   const updateStatus = async (id: string, status: string) => {
     setMessage("");
     const response = await fetch(`/api/bookings/${id}`, {
@@ -568,3 +583,4 @@ export default function OwnerBookings() {
     </div>
   );
 }
+
