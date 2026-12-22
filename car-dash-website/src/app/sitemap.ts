@@ -5,6 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages = [
     ["/", 1, "weekly"],
     ["/car-detailing-packages", 0.9, "weekly"],
+    ["/express-detail", 0.7, "monthly"],
     ["/interior-detailing", 0.9, "weekly"],
     ["/exterior-detailing", 0.9, "weekly"],
     ["/paint-correction", 0.9, "monthly"],

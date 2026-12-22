@@ -12,7 +12,7 @@ import { getPackageConditionGuide } from "@/lib/package-condition-guide";
 type PageKind = "packages" | "exterior" | "interior";
 
 const pageLabels: Record<PageKind, string> = {
-  packages: "Full detail",
+  packages: "Premium Service",
   exterior: "Exterior only",
   interior: "Interior only",
 };

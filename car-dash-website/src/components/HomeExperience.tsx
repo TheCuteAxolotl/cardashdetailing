@@ -240,8 +240,8 @@ export default function HomeExperience({
         <div className="mx-auto max-w-[1320px]">
           <div className="mb-10 grid gap-7 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#d6b779]">Pricing</p>
-              <h2 className="mt-3 max-w-xl text-4xl font-semibold leading-[.98] tracking-[-.055em] sm:text-5xl">Simple packages. You’ll know the price before you book.</h2>
+              <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#d6b779]">Premium Service</p>
+              <h2 className="mt-3 max-w-xl text-4xl font-semibold leading-[.98] tracking-[-.055em] sm:text-5xl">Premium detailing packages.</h2>
             </div>
             <p className="max-w-2xl text-sm leading-7 text-black/48">Choose your vehicle size and the level of detail you want. If it needs paint correction, a coating, heavy cleanup, or something out of the ordinary, send us a few photos and we’ll quote it exactly.</p>
           </div>

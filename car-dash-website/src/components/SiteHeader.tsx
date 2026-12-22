@@ -15,7 +15,8 @@ const mainLinks = [
 const HOME_LOGO = "/favicon.png";
 
 const detailingLinks = [
-  ["/car-detailing-packages", "Detail packages", "Interior + exterior packages."],
+  ["/car-detailing-packages", "Premium Service", "Premium interior + exterior detailing packages."],
+  ["/express-detail", "Express Detail", "Time-based cleaning at a universal price."],
   ["/interior-detailing", "Interior detailing", "Interior-only cleaning and restoration."],
   ["/exterior-detailing", "Exterior detailing", "Wash, decontamination and protection."],
   ["/paint-correction", "Paint correction", "Swirl, haze and defect reduction."],
@@ -145,7 +146,7 @@ export default function SiteHeader() {
                 <svg viewBox="0 0 20 20" fill="none" className={`h-3.5 w-3.5 transition-transform ${desktopMenu === "service" ? "rotate-180" : ""}`}><path d="m5.5 7.5 4.5 4.5 4.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
               <div id="desktop-service-menu" className={`absolute left-1/2 top-full w-[390px] -translate-x-1/2 pt-5 transition-[opacity,transform,visibility] duration-200 ${desktopMenu === "service" ? "visible pointer-events-auto translate-y-0 opacity-100" : "invisible pointer-events-none -translate-y-1 opacity-0"}`}>
-                <div className="rounded-2xl border border-black/[.08] bg-white/96 p-2 shadow-[0_22px_60px_rgba(23,20,17,.14)] backdrop-blur-xl">
+                <div className="max-h-[calc(100dvh-140px)] overflow-y-auto rounded-2xl border border-black/[.08] bg-white/96 p-2 shadow-[0_22px_60px_rgba(23,20,17,.14)] backdrop-blur-xl">
                   <p className="px-3 pb-2 pt-2 text-[9px] font-semibold uppercase tracking-[.16em] text-black/35">Detailing</p>
                   {[...detailingLinks, ...specialtyLinks].map(([href, label, description]) => (
                     <a key={href} href={href} className="block rounded-md px-3 py-3 hover:bg-black/[.035]">
