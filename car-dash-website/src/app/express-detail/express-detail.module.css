@@ -1,0 +1,40 @@
+/* Use the site's editorial theme directly rather than legacy light-mode utilities.
+   Keep foreground/background pairs together so panels remain readable everywhere. */
+.page {
+  background-color: var(--theme-canvas-alt, #191919);
+  color: var(--theme-ink, #f4efe5);
+}
+.accentRule { border-color: var(--theme-accent, #d6b779); }
+.group, .info {
+  background-color: var(--theme-panel, #1c1c1c);
+  border-color: var(--theme-border-dark, #ffffff22);
+  color: var(--theme-ink, #f4efe5);
+}
+.sectionHeading {
+  background-color: var(--theme-dark-deep, #101010);
+  color: var(--theme-accent-strong, #e5c995);
+}
+.tableHeading {
+  background-color: var(--theme-panel-strong, #242424);
+  color: var(--theme-muted, #b9b5ad);
+}
+.service {
+  background-color: var(--theme-panel, #1c1c1c);
+  color: var(--theme-ink, #f4efe5);
+  border-color: var(--theme-border-dark, #ffffff22);
+}
+.alternate { background-color: var(--theme-panel-strong, #242424); }
+.muted { color: var(--theme-muted, #b9b5ad); }
+.price { color: var(--theme-ink, #f4efe5); }
+.gold { color: var(--theme-accent-strong, #e5c995); }
+.rule { border-color: var(--theme-border-dark, #ffffff22); }
+.quote {
+  background-color: var(--theme-accent, #d6b779);
+  color: var(--theme-dark-deep, #101010);
+  text-decoration: none;
+}
+.quote:hover { background-color: var(--theme-accent-strong, #e5c995); }
+.quote:focus-visible {
+  outline: 2px solid var(--theme-accent-strong, #e5c995);
+  outline-offset: 3px;
+}
