@@ -100,10 +100,49 @@ const EMPTY_MANUAL: ManualBookingForm = {
   conditionTags: [],
 };
 
+/** The scheduled date is a local YYYY-MM-DD, not a UTC timestamp. */
+function chicagoToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const pick = (type: string) => parts.find(part => part.type === type)?.value || "";
+  return [pick("year"), pick("month"), pick("day")].join("-");
+}
+
+function matchesBooking(booking: Booking, query: string) {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const fields = [
+    booking.bookingNumber, booking.id, booking.customerName, booking.customerPhone,
+    booking.customerEmail, booking.serviceName, booking.serviceMethod, booking.vehicleYear,
+    booking.vehicleMake, booking.vehicleModel, booking.vehicleTrim,
+    booking.preferredDate, booking.preferredTime, booking.status,
+    bookingServiceAddress(booking.notes),
+  ].map(value => String(value ?? "").toLowerCase());
+  const phoneDigits = String(booking.customerPhone || "").replace(/\D/g, "");
+  const reference = String(booking.bookingNumber || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return terms.every(term => {
+    if (fields.some(value => value.includes(term))) return true;
+    const digits = term.replace(/\D/g, "");
+    if (/^[+\d().-]+$/.test(term) && digits && phoneDigits.includes(digits)) return true;
+    const compact = term.replace(/[^a-z0-9]/g, "");
+    return Boolean(compact && reference.includes(compact));
+  });
+}
+
 export default function OwnerBookings() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [bookingSearch, setBookingSearch] = useState("");
+  const [today, setToday] = useState(chicagoToday);
+  useEffect(() => {
+    const refreshToday = () => setToday(chicagoToday());
+    refreshToday();
+    const timer = window.setInterval(refreshToday, 30_000);
+    window.addEventListener("focus", refreshToday);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshToday); };
+  }, []);
   const [message, setMessage] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [arrivalSendingId, setArrivalSendingId] = useState<string | null>(null);
@@ -391,7 +430,14 @@ export default function OwnerBookings() {
   };
 
 
-  const visible = bookings.filter((booking) => filter === "all" || booking.status === filter);
+  const todayCount = bookings.filter(booking => booking.preferredDate === today).length;
+  const visible = bookings.filter(booking =>
+    (filter === "all" || (filter === "today" ? booking.preferredDate === today : booking.status === filter)) &&
+    matchesBooking(booking, bookingSearch)
+  );
+  if (filter === "today") {
+    visible.sort((a, b) => (normalizeBookingTime(a.preferredTime) || "99:99").localeCompare(normalizeBookingTime(b.preferredTime) || "99:99"));
+  }
 
   if (loading) {
     return <div className="min-h-screen bg-[#07131B] p-12 text-white">Loading bookings…</div>;
@@ -484,13 +530,24 @@ export default function OwnerBookings() {
           </form>
         </OwnerBookingModal>
 
-        <div className="mb-8 flex flex-wrap gap-2">
-          {["all", "pending", "confirmed", "completed", "cancelled"].map((status) => (
-            <button key={status} onClick={() => setFilter(status)} className={`rounded-lg px-4 py-2 text-sm font-medium ${filter === status ? "bg-[#6EAEC6] text-[#0B1822]" : "bg-[#1B3241]"}`}>
-              {status[0].toUpperCase() + status.slice(1)}
-            </button>
-          ))}
-        </div>
+        <section aria-label="Filter bookings" className="mb-8 rounded-xl border border-white/10 bg-[#1e1e1e] p-4 sm:p-5">
+          <label htmlFor="booking-search" className="block text-sm font-semibold text-[#e5c995]">Search bookings</label>
+          <div className="mt-2 flex items-stretch gap-2">
+            <input id="booking-search" type="search" autoComplete="off" className={input} placeholder="Name, phone, vehicle, service or booking #" value={bookingSearch} onChange={event => setBookingSearch(event.target.value)} />
+            {bookingSearch && <button type="button" onClick={() => setBookingSearch("")} className="shrink-0 rounded-lg border border-white/15 px-3 text-sm font-semibold">Clear</button>}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Booking filter">
+            {["all", "today", "pending", "confirmed", "completed", "cancelled"].map(status => (
+              <button key={status} type="button" aria-pressed={filter === status} onClick={() => { if (status === "today") setToday(chicagoToday()); setFilter(status); }} className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold sm:px-4 ${filter === status ? "border-[#d6b779] bg-[#d6b779] text-[#101010]" : "border-white/15 bg-[#242424] text-white/80 hover:border-[#d6b779]/60"}`}>
+                {status === "today" ? `Today (${todayCount})` : status[0].toUpperCase() + status.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/65">
+            <p role="status" aria-live="polite">{visible.length} of {bookings.length} bookings{filter === "today" ? " · Today (Central time)" : ""}</p>
+            {(filter !== "all" || bookingSearch) && <button type="button" onClick={() => { setFilter("all"); setBookingSearch(""); }} className="min-h-10 font-semibold text-[#e5c995] underline underline-offset-4">Reset filters</button>}
+          </div>
+        </section>
 
         {message && <p className="mb-6 rounded-xl border border-red-800 bg-red-950/30 p-4 text-red-100">{message}</p>}
 
@@ -504,6 +561,7 @@ export default function OwnerBookings() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-3">
                       <h2 className="text-xl font-semibold">{booking.serviceName}</h2>
+                      {booking.bookingNumber && <span className="text-xs font-medium text-[#e5c995]">{booking.bookingNumber}</span>}
                       <span className="rounded-full border border-[#365262] px-3 py-1 text-xs uppercase text-white/72">{booking.status}</span>
                     </div>
 
@@ -574,7 +632,7 @@ export default function OwnerBookings() {
             );
           })}
 
-          {!visible.length && <p className="rounded-3xl border border-[#27404F] bg-[#0B1822] p-8 text-white/52">No bookings in this view.</p>}
+          {!visible.length && <p className="rounded-3xl border border-[#27404F] bg-[#0B1822] p-8 text-white/52">{bookingSearch.trim() ? "No bookings match your search and selected filter." : filter === "today" ? "No bookings scheduled for today." : "No bookings in this view."}</p>}
         </div>
       </main>
       {reminderBooking && <BookingReminderDialog key={reminderBooking.id} booking={reminderBooking} onClose={() => setReminderBooking(null)} />}
