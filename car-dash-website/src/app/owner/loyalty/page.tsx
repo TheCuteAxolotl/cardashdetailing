@@ -22,6 +22,7 @@ export default function LoyaltyPage() {
   const [opening, setOpening] = useState("0");
   const [readyOnly, setReadyOnly] = useState(false);
   const [syncNote, setSyncNote] = useState("");
+  const [reviewBookings, setReviewBookings] = useState<{id:string;customer:string;vehicle:string;reason:string}[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const pending = useRef(false);
   const requestId = useRef("");
@@ -39,6 +40,7 @@ export default function LoyaltyPage() {
         throw new Error(data.error || "Could not sync bookings. Existing cards are unchanged.");
       }
       setCards(data.cards);
+      setReviewBookings(Array.isArray(data.reviewBookings) ? data.reviewBookings : []);
       setSyncNote(data.skipped ? `${data.skipped} booking(s) need a complete customer/vehicle identity or have conflicting cards. Review those bookings before assigning credit.` : "");
       const bookingId = new URLSearchParams(window.location.search).get("booking");
       if (bookingId) {
@@ -83,6 +85,7 @@ export default function LoyaltyPage() {
       <div className="my-7 flex flex-wrap gap-5 border-y border-white/15 py-5 text-sm"><span><strong className="text-[#d6b779]">{cards.length}</strong> vehicle cards</span><span><strong className="text-[#d6b779]">{ready}</strong> ready for a reward</span><span>Owner-only records · saved across devices</span></div>
       {error && <p role="alert" className="mb-5 rounded-xl border border-red-400/40 bg-red-950/30 p-4 text-red-100">{error} <button className="ml-2 underline" disabled={busy} onClick={() => { setMode(null); void load(); }}>Refresh records</button></p>}
       {syncNote && <p role="status" className="mb-5 rounded-xl border border-white/20 p-4 text-sm text-white/80">{syncNote}</p>}
+      {!!reviewBookings.length && <details className="mb-5 rounded-xl border border-amber-400/30 p-4"><summary className="cursor-pointer font-semibold text-amber-200">Bookings needing vehicle review ({reviewBookings.length})</summary><ul className="mt-3 space-y-2">{reviewBookings.map(b => <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 text-sm"><span>{b.customer} · {b.vehicle || "No vehicle"}<span className="block text-xs text-white/55">{b.reason}</span></span><a className="text-[#d6b779] underline" href={`/owner/bookings?search=${encodeURIComponent(b.id)}`}>Review booking</a></li>)}</ul></details>}
       {message && <p role="status" className="mb-5 rounded-xl border border-[#d6b779]/40 p-4 text-[#d6b779]">{message}</p>}
       {mode && <form key={`${mode}-${target}`} ref={formRef} onSubmit={save} className="mb-8 rounded-2xl border border-[#d6b779]/40 bg-[#1c1c1c] p-5 sm:p-7">
         <h2 className="font-serif text-2xl">{mode === "create" ? "Issue a loyalty card" : mode === "visit" ? "Record a paid detail" : mode === "redeem" ? "Redeem a free Essential Detail" : "Correct a recorded entry"}</h2>

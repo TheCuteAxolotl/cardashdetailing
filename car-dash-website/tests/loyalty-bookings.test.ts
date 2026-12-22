@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bookingVehicle, loyaltyIdentity, mergeBookingIntoCard, type LoyaltyBooking } from "../src/lib/loyalty-bookings";
+import { bookingVehicle, cardMatchesBooking, loyaltyIdentity, mergeBookingIntoCard, type LoyaltyBooking } from "../src/lib/loyalty-bookings";
 import { loyaltyTotals, type LoyaltyCard } from "../src/lib/loyalty";
 const base: LoyaltyCard = { id: "card1", vin: "", customer: "Example Customer", phone: "(630) 555-0100", vehicle: "2020 Honda Civic", version: 1, createdAt: "2026-12-22", events: [] };
 const job: LoyaltyBooking = { id: "job1", reference: "CD-JOB1", customerName: "example customer", customerPhone: "+1 630 555 0100", vehicleYear: "2020", vehicleMake: "Honda", vehicleModel: "Civic", serviceName: "Full Detail", preferredDate: "2026-11-12", createdAt: "2026-11-10", paid: true };
@@ -25,3 +25,9 @@ assert.equal(reconciled.bookings?.[0].state, "history-review");
 const referenced: LoyaltyCard = {...base, events:[{...first.events[0], id:"manual", bookingId:undefined, reference:"cd-job1"}]};
 assert.equal(loyaltyTotals(mergeBookingIntoCard(referenced, job, now)).earned, 1);
 console.log("Loyalty identity, separate cars, historical credits, payment review and idempotency passed.");
+
+assert.equal(cardMatchesBooking({...base, customer:"Example"}, {...job, vehicleTrim:"Sport"}), true);
+assert.equal(cardMatchesBooking({...base, customer:"Unrelated"}, job), false);
+assert.equal(cardMatchesBooking(base, {...job, vehicleYear:"2021"}), false);
+assert.equal(cardMatchesBooking({...base, vehicleId:"car1"}, {...job, vehicleId:"car2"}), false);
+assert.equal(bookingVehicle({...job, vehicleYear:"3 Car Set", vehicleMake:"Mix"}), "");

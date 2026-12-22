@@ -19,8 +19,25 @@ export function loyaltyIdentity(customer: string, phone: string, vehicle: string
 }
 export function bookingVehicle(booking: LoyaltyBooking) {
   const valid = (part?: string | null) => !!part?.trim() && !/^(?:not specified|unknown|n\/a|none|other)$/i.test(part.trim());
-  if (!valid(booking.vehicleMake) || !valid(booking.vehicleModel) || !valid(booking.vehicleYear)) return "";
+  if (!valid(booking.vehicleMake) || !valid(booking.vehicleModel) || !/^\d{4}$/.test(booking.vehicleYear?.trim() || "")) return "";
   return [booking.vehicleYear, booking.vehicleMake, booking.vehicleModel, booking.vehicleTrim].filter(valid).join(" ");
+}
+/** Allow an omitted surname or trim when phone and the actual year/make/model
+ * still agree. Never use a fuzzy name match, merge different years/models or
+ * combine two explicitly distinct saved vehicles. */
+export function cardMatchesBooking(card: LoyaltyCard, booking: LoyaltyBooking) {
+  if (card.vehicleId && booking.vehicleId && card.vehicleId !== booking.vehicleId) return false;
+  const full = bookingVehicle(booking);
+  if (!full || loyaltyPhone(card.phone) !== loyaltyPhone(booking.customerPhone)) return false;
+  const name = normalized(card.customer), other = normalized(booking.customerName);
+  const parts = (s: string) => s.trim().split(/\s+/);
+  const compatibleName = name === other || (parts(card.customer).length === 1 && name === normalized(parts(booking.customerName)[0])) || (parts(booking.customerName).length === 1 && other === normalized(parts(card.customer)[0]));
+  if (!compatibleName) return false;
+  const base = [booking.vehicleYear, booking.vehicleMake, booking.vehicleModel].join(" ");
+  return normalized(card.vehicle) === normalized(full) || normalized(card.vehicle) === normalized(base);
+}
+export function isAutomaticCard(card: LoyaltyCard) {
+  return !card.vin && Boolean(card.bookings?.length) && card.events.every(e => e.type === "visit" && e.bookingId && e.actor === "Car Dash · automatic");
 }
 const refKey = (ref: string) => ref.trim().toLowerCase();
 export function matchesBookingReference(event: { reference: string; bookingId?: string }, booking: LoyaltyBooking) {

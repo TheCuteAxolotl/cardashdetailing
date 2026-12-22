@@ -137,6 +137,7 @@ export default function OwnerBookings() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [bookingSearch, setBookingSearch] = useState("");
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("search"); if (q) setBookingSearch(q); }, []);
   const [today, setToday] = useState(chicagoToday);
   useEffect(() => {
     const refreshToday = () => setToday(chicagoToday());
