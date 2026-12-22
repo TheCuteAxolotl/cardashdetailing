@@ -29,6 +29,10 @@ export function bookingServiceAddress(notes: string | null | undefined): string 
   if (owner) return owner[1].trim();
   const customer = source.match(/^Customer notes:[ \t]*([^\r\n]*)/im)?.[1].trim() || "";
   if (streetLike(customer)) return customer;
+  // SMS/email conversion used to put plain address messages in Original message.
+  // Do not interpret ordinary conversation or phone numbers as a location.
+  const message = source.match(/^Original message:[ \t]*([^\r\n]*)/im)?.[1].trim() || "";
+  if (streetLike(message)) return message;
   // Historical manual bookings sometimes put the service location in owner
   // notes. Only recover a specifically labeled or street-shaped first line;
   // customer-facing callers remove private owner notes before using this helper.

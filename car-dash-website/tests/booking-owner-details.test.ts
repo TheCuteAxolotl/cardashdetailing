@@ -48,3 +48,6 @@ assert.equal(bookingServiceAddress(replaceBookingOwnerDetails(replaceBookingOwne
 
 assert.equal(bookingServiceAddress("[[CAR_DASH_OWNER_NOTES]]\nAddress: 120 Example St, Elgin\nCall on arrival\n[[/CAR_DASH_OWNER_NOTES]]"), "120 Example St, Elgin");
 assert.equal(bookingServiceAddress(customerVisibleBookingNotes("[[CAR_DASH_OWNER_NOTES]]\nAddress: 120 Example St, Elgin\n[[/CAR_DASH_OWNER_NOTES]]")), "");
+
+assert.equal(bookingServiceAddress("Booking source: SMS / website message\nOriginal message: 123 Example Ave, South Elgin, IL 60177\nSMS consent: No consent recorded"), "123 Example Ave, South Elgin, IL 60177");
+assert.equal(bookingServiceAddress("Original message: Sounds good, thank you!"), "");

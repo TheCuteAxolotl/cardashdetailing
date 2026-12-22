@@ -34,6 +34,7 @@ async function sourceDetails(request:NextRequest,source:Source){
   excerpt=`Subject: ${mail.subject||""}\n${mail.text||""}`;identity=`email:${source.validity}:${source.uid}`;
  }else throw new Error("Choose a message to convert.");
  const key="message_booking_"+createHash("sha256").update(identity).digest("hex");
+ if (!seed.serviceAddress) seed.serviceAddress = bookingServiceAddress(`Original message: ${excerpt}`);
  return {key,seed,excerpt:excerpt.slice(0,1200),label:source.type==="email"?"Email":"SMS / website message"};
 }
 export async function GET(request:NextRequest){
@@ -51,7 +52,7 @@ export async function POST(request:NextRequest){
   const clean=(key:string,max=240)=>String(d[key]??"").trim().slice(0,max);
   const date=clean("preferredDate"),time=clean("preferredTime"),price=conversionPrice(d.quotedPrice);
   if(!clean("customerName")||!clean("serviceName")||!isDateString(date)||!normalizeBookingTime(time)||price===null)return NextResponse.json({error:"Enter customer name, service, price, date and time."},{status:400});
-  const booking=await createBookingWithSlotProtection({userId:null,vehicleId:null,customerName:clean("customerName"),customerEmail:clean("customerEmail"),customerPhone:clean("customerPhone"),serviceName:clean("serviceName"),serviceMethod:"mobile",vehicleMake:clean("vehicleMake")||"Not specified",vehicleModel:clean("vehicleModel")||"Not specified",vehicleYear:clean("vehicleYear")||"Not specified",vehicleTrim:clean("vehicleTrim")||null,preferredDate:date,preferredTime:time,quotedPrice:price,status:"confirmed",notes:replaceBookingOwnerDetails([`Booking source: ${source.label}`,`Original message: ${source.excerpt}`,"SMS consent: No consent recorded from website booking flow"].filter(Boolean).join("\n"),clean("serviceAddress",500)||bookingServiceAddress(`Address / owner notes: ${clean("notes",2000)}`),clean("notes",2000))},{messageSourceKey:source.key});
+  const booking=await createBookingWithSlotProtection({userId:null,vehicleId:null,customerName:clean("customerName"),customerEmail:clean("customerEmail"),customerPhone:clean("customerPhone"),serviceName:clean("serviceName"),serviceMethod:"mobile",vehicleMake:clean("vehicleMake")||"Not specified",vehicleModel:clean("vehicleModel")||"Not specified",vehicleYear:clean("vehicleYear")||"Not specified",vehicleTrim:clean("vehicleTrim")||null,preferredDate:date,preferredTime:time,quotedPrice:price,status:"confirmed",notes:replaceBookingOwnerDetails([`Booking source: ${source.label}`,`Original message: ${source.excerpt}`,"SMS consent: No consent recorded from website booking flow"].filter(Boolean).join("\n"),clean("serviceAddress",500)||bookingServiceAddress(`Address / owner notes: ${clean("notes",2000)}`)||bookingServiceAddress(`Original message: ${source.excerpt}`),clean("notes",2000))},{messageSourceKey:source.key});
   return NextResponse.json({booking},{status:201});
  }catch(error){
   if(error instanceof BookingSlotConflictError||error instanceof BookingSlotUnavailableError)return NextResponse.json({error:error.message},{status:409});
