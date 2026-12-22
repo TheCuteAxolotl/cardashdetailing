@@ -187,7 +187,7 @@ export default function WarrantyPage() {
         {lastNumber && <section className="mt-5 rounded-2xl border border-[#d6b779]/35 bg-[#d6b779]/10 p-5">
           <p className="text-sm font-semibold text-[#d6b779]">New ceramic warranty lookup ID</p>
           <LookupNumber number={lastNumber} />
-          <p className="mt-2 text-xs text-white/60">Copy onto the printed aftercare sheet. <a className="underline" href="/service-lookup" target="_blank" rel="noopener noreferrer">Open customer verification</a>.</p>
+          <p className="mt-2 text-xs text-white/60">Copy onto the printed aftercare sheet. <a className="underline" href="/ceramic-warranty" target="_blank" rel="noopener noreferrer">Open customer verification</a>.</p>
         </section>}
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {items.map((warranty) => (

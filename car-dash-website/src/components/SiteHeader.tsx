@@ -24,6 +24,7 @@ const detailingLinks = [
 
 const specialtyLinks = [
   ["/ceramic-coatings", "Ceramic coating", "Long-term paint protection."],
+  ["/ceramic-warranty", "Ceramic warranty lookup", "Find your coating record using your ID."],
   ["/maintenance", "Ceramic maintenance", "$60 monthly or every two weeks."],
   ["/marine-detailing", "Marine detailing", "Boat cleaning, correction and protection."],
 ] as const;
