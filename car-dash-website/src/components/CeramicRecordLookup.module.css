@@ -1,0 +1,19 @@
+/* Pair foreground and background using Car Dash's shared dark theme. */
+.page {
+  min-height: 100vh;
+  background: var(--theme-canvas-alt, #191919);
+  color: var(--theme-ink, #f4efe5);
+}
+.brand { display: inline-flex; gap: .7rem; align-items: center; color: var(--theme-accent-strong, #e5c995); font-size: .8rem; font-weight: 700; letter-spacing: .12em; }
+.gold { color: var(--theme-accent-strong, #e5c995); }
+.muted { color: var(--theme-muted, #b9b5ad); }
+.panel { background: var(--theme-panel, #1c1c1c); color: var(--theme-ink, #f4efe5); border-color: var(--theme-border-dark, #ffffff22); }
+.input { background: var(--theme-panel-strong, #242424); color: var(--theme-ink, #f4efe5); border-color: var(--theme-border-dark, #ffffff30); font-size: 16px; }
+.input::placeholder { color: var(--theme-muted, #b9b5ad); opacity: .75; }
+.button { background: var(--theme-accent, #d6b779); color: var(--theme-dark-deep, #101010); cursor: pointer; }
+.button:hover:not(:disabled) { background: var(--theme-accent-strong, #e5c995); }
+.button:disabled { cursor: not-allowed; }
+.input:focus-visible, .button:focus-visible, .secondary:focus-visible, .brand:focus-visible { outline: 2px solid var(--theme-accent-strong, #e5c995); outline-offset: 3px; }
+.rule { border-color: var(--theme-border-dark, #ffffff22); }
+.secondary { color: var(--theme-accent-strong, #e5c995); border-color: var(--theme-accent, #d6b779); }
+.error { background: #34271a; color: #ffdfba; border-color: #9a6e39; }

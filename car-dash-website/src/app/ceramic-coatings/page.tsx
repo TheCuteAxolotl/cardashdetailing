@@ -76,6 +76,7 @@ export default function CeramicCoatingsPage() {
               <a href="#coating-packages" className="rounded-full bg-[#111] px-5 py-3 text-sm font-semibold text-white">See packages</a>
               <a href="/quote?package=Ceramic%20Coating" className="rounded-full bg-[#6EAEC6] px-5 py-3 text-sm font-semibold text-white">Get exact quote</a>
               <a href="/#book" className="rounded-full border border-black/12 px-5 py-3 text-sm font-semibold">Book</a>
+              <a href="/ceramic-warranty" className="rounded-full border border-black/12 px-5 py-3 text-sm font-semibold">Look up your ceramic warranty</a>
             </div>
           </div>
           <div className="public-hero-media relative min-h-[320px] overflow-hidden bg-black sm:min-h-[420px]">
