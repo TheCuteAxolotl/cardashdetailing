@@ -45,3 +45,6 @@ assert.equal(bookingServiceAddress("Customer notes: 3 dogs in the driveway"), ""
 assert.equal(bookingServiceAddress(replaceBookingOwnerDetails("Address: 123 Example Road", "", "")), "");
 
 assert.equal(bookingServiceAddress(replaceBookingOwnerDetails(replaceBookingOwnerDetails("Address: 123 Example Road", "", ""), "", "Call first")), "");
+
+assert.equal(bookingServiceAddress("[[CAR_DASH_OWNER_NOTES]]\nAddress: 120 Example St, Elgin\nCall on arrival\n[[/CAR_DASH_OWNER_NOTES]]"), "120 Example St, Elgin");
+assert.equal(bookingServiceAddress(customerVisibleBookingNotes("[[CAR_DASH_OWNER_NOTES]]\nAddress: 120 Example St, Elgin\n[[/CAR_DASH_OWNER_NOTES]]")), "");

@@ -31,3 +31,7 @@ assert.equal(cardMatchesBooking({...base, customer:"Unrelated"}, job), false);
 assert.equal(cardMatchesBooking(base, {...job, vehicleYear:"2021"}), false);
 assert.equal(cardMatchesBooking({...base, vehicleId:"car1"}, {...job, vehicleId:"car2"}), false);
 assert.equal(bookingVehicle({...job, vehicleYear:"3 Car Set", vehicleMake:"Mix"}), "");
+
+assert.equal(cardMatchesBooking(base, {...job, vehicleModel:"Civic LX"}), true);
+assert.equal(cardMatchesBooking({...base,vehicle:"2020 Honda Civic EX"}, {...job, vehicleModel:"Civic LX"}), false);
+assert.equal(cardMatchesBooking(base, {...job, vehicleModel:"Civic Type R"}), false);

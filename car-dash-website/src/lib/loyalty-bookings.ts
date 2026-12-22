@@ -34,7 +34,12 @@ export function cardMatchesBooking(card: LoyaltyCard, booking: LoyaltyBooking) {
   const compatibleName = name === other || (parts(card.customer).length === 1 && name === normalized(parts(booking.customerName)[0])) || (parts(booking.customerName).length === 1 && other === normalized(parts(card.customer)[0]));
   if (!compatibleName) return false;
   const base = [booking.vehicleYear, booking.vehicleMake, booking.vehicleModel].join(" ");
-  return normalized(card.vehicle) === normalized(full) || normalized(card.vehicle) === normalized(base);
+  const existing = normalized(card.vehicle), incoming = normalized(full);
+  if (existing === incoming || existing === normalized(base)) return true;
+  // Legacy staff records often place a trim in the model field, e.g. "Corolla LE".
+  // Match only an explicitly known trim suffix, never arbitrary different models.
+  const withoutTrim = (value: string) => normalized(value.replace(/\s+(?:l|le|se|xle|xse|xl|xls|xlt|lx|ex|ex-l|sport|touring|limited|premium|platinum|base|select|sv|sl|sr|sr5|s|sel|lt|ls|ltz|rs|z71|denali)$/i, ""));
+  return (existing === withoutTrim(full) && existing !== incoming) || (incoming === withoutTrim(card.vehicle) && incoming !== existing);
 }
 export function isAutomaticCard(card: LoyaltyCard) {
   return !card.vin && Boolean(card.bookings?.length) && card.events.every(e => e.type === "visit" && e.bookingId && e.actor === "Car Dash · automatic");

@@ -4,7 +4,7 @@ const START = "[[CAR_DASH_OWNER_NOTES]]";
 const END = "[[/CAR_DASH_OWNER_NOTES]]";
 const ADDRESS_LINE = /^[ \t]*Service address:[ \t]*([^\r\n]*)/gim;
 const LEGACY_OWNER_LINE = /^Owner (?:scheduling )?notes:[ \t]*([^\r\n]*)\r?\n?/gim;
-const ADDRESS_LEGACY = /^[ \t]*(?:Customer notes:[ \t]*)?(?:Address|Customer address|Booking address|Mobile address|Service location|Address \/ owner notes):[ \t]*([^\r\n]*)/gim;
+const ADDRESS_LEGACY = /^[ \t]*(?:(?:Customer|Owner(?: scheduling)?) notes:[ \t]*)?(?:Address|Customer address|Booking address|Mobile address|Service location|Address \/ owner notes):[ \t]*([^\r\n]*)/gim;
 const missing = (value: string) => !value || /^(not specified|none|n\/a|unknown)$/i.test(value);
 function streetLike(value: string) {
   return /^\d{1,7}\s+\S/.test(value) && /(?:\b(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|way|boulevard|blvd|place|pl|circle|cir|terrace|ter|parkway|pkwy|trail|trl|highway|hwy)\b|\b\d{5}(?:-\d{4})?\b)/i.test(value);
@@ -28,7 +28,15 @@ export function bookingServiceAddress(notes: string | null | undefined): string 
   const owner = [...source.matchAll(LEGACY_OWNER_LINE)].reverse().find(m => streetLike(m[1].trim()));
   if (owner) return owner[1].trim();
   const customer = source.match(/^Customer notes:[ \t]*([^\r\n]*)/im)?.[1].trim() || "";
-  return streetLike(customer) ? customer : "";
+  if (streetLike(customer)) return customer;
+  // Historical manual bookings sometimes put the service location in owner
+  // notes. Only recover a specifically labeled or street-shaped first line;
+  // customer-facing callers remove private owner notes before using this helper.
+  const ownerBlock = bookingOwnerNotes(notes);
+  const labeled = ownerBlock.match(/^(?:Service address|Address):[ \t]*([^\r\n]*)/im)?.[1].trim() || "";
+  if (!missing(labeled)) return labeled;
+  const ownerFirst = ownerBlock.split(/\r?\n/)[0].trim();
+  return streetLike(ownerFirst) ? ownerFirst : "";
 }
 
 export function bookingOwnerNotes(notes: string | null | undefined): string {
