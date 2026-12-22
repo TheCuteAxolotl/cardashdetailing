@@ -35,3 +35,13 @@ assert.equal(bookingServiceAddress("Booking source: call"), "");
 assert.equal(bookingOwnerNotes("Owner notes: Follow up with customer"), "Follow up with customer");
 
 console.log("Booking editor notes: addresses, updates, original notes, consent, discounts, durations and photos preserved.");
+
+assert.equal(bookingServiceAddress("Customer notes: Address: 123 Example Road, Elgin, IL"), "123 Example Road, Elgin, IL");
+assert.equal(bookingServiceAddress("Address / owner notes: 345 Example Street, Elgin, IL"), "345 Example Street, Elgin, IL");
+assert.equal(bookingServiceAddress("123 Example Drive, Elgin, IL\\nCall when here"), "123 Example Drive, Elgin, IL");
+assert.equal(bookingServiceAddress("Service address: Not specified\nCustomer notes: 345 Example Street, Elgin, IL"), "345 Example Street, Elgin, IL");
+assert.equal(bookingServiceAddress("Service address: 123 Example Road\nAddress: 345 Old St"), "123 Example Road");
+assert.equal(bookingServiceAddress("Customer notes: 3 dogs in the driveway"), "");
+assert.equal(bookingServiceAddress(replaceBookingOwnerDetails("Address: 123 Example Road", "", "")), "");
+
+assert.equal(bookingServiceAddress(replaceBookingOwnerDetails(replaceBookingOwnerDetails("Address: 123 Example Road", "", ""), "", "Call first")), "");

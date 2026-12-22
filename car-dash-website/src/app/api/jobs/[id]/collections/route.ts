@@ -1,3 +1,4 @@
+import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { invoiceItemsForBooking } from "@/lib/booking-catalog";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -85,6 +86,8 @@ export async function POST(req: NextRequest, context: Context) {
       } else await tx.siteContent.create({data:{key:invoiceKey,value}});
       await tx.siteContent.create({data:{key,value:JSON.stringify({id:b.requestId,at,shown,received:b.amount,balance:calculateInvoiceTotals(updated).balance,method:b.method,reference,collector:actor.name,collectorId:actor.id,handoff:null})}});
     });
+    if (b.action === "collect") await refreshBookingLoyalty(id);
     return NextResponse.json({ok:true});
   } catch(e) { return jobResponseError(e); }
 }
+

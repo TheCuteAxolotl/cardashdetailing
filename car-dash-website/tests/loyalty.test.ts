@@ -54,9 +54,18 @@ async function main() {
   assert.equal(loyaltyTotals(apiCard).balance, 0);
   assert.equal((await post({...visit, action: 'redeem', requestId: randomUUID(), version: apiCard.version})).status, 400);
   assert.equal((await (await GET(new NextRequest('https://cardashdetailing.com/api/owner/loyalty', {headers}))).json()).cards.length, 1);
+  const vinless = {...issue, requestId: randomUUID(), vin: "", vehicle: "2020 Honda Accord"};
+  response = await post(vinless); assert.equal(response.status, 201);
+  const vinlessCard: LoyaltyCard = (await response.json()).card;
+  assert.equal(vinlessCard.vin, "");
+  assert.equal((await post({...vinless, requestId: randomUUID(), phone: "+1 000-000-0000"})).status, 409);
+  response = await post({...visit, requestId: randomUUID(), vin: "", cardId: vinlessCard.id, version: vinlessCard.version});
+  assert.equal(response.status, 200);
+  assert.equal(loyaltyTotals((await response.json()).card).earned, 1);
   Object.assign(prisma.user, {findUnique: async () => null});
   assert.equal((await post(visit)).status, 403);
   console.log('Authenticated handler checks passed: creation, VIN uniqueness, paid confirmation, retries, stale writes, redemption and revoked account.');
   console.log('Loyalty checks passed: eligibility, redemption, duplicate IDs/references, reversals, and unauthenticated GET/POST.');
 }
 void main();
+

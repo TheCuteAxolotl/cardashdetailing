@@ -1,3 +1,4 @@
+import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { invoiceItemsForBooking } from "@/lib/booking-catalog";
 import { ensureBookingReference } from "@/lib/booking-reference";
 import { NextResponse } from "next/server";
@@ -183,6 +184,7 @@ export async function POST(request: Request, context: Context) {
     }
 
     if (!invoice) return NextResponse.json({ error: "Another payment is being saved. Please retry." }, { status: 409 });
+    await refreshBookingLoyalty(id);
     const receiptPayment = invoice.payments.find((payment) => payment.id === paymentId);
     if (!receiptPayment) {
       return NextResponse.json({ error: "Payment not found on this invoice." }, { status: 409 });
@@ -224,3 +226,4 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ error: "Could not create or text the receipt. Check Invoices before retrying." }, { status: 500 });
   }
 }
+

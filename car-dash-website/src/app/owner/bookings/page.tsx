@@ -22,6 +22,8 @@ const input = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 
 
 type Booking = {
   bookingNumber?: string;
+  serviceAddress?: string;
+  fieldWork?: { state: string; lead: string; team: string };
   id: string;
   serviceName: string;
   serviceMethod: string;
@@ -117,7 +119,7 @@ function matchesBooking(booking: Booking, query: string) {
     booking.customerEmail, booking.serviceName, booking.serviceMethod, booking.vehicleYear,
     booking.vehicleMake, booking.vehicleModel, booking.vehicleTrim,
     booking.preferredDate, booking.preferredTime, booking.status,
-    bookingServiceAddress(booking.notes),
+    (booking.serviceAddress ?? bookingServiceAddress(booking.notes)),
   ].map(value => String(value ?? "").toLowerCase());
   const phoneDigits = String(booking.customerPhone || "").replace(/\D/g, "");
   const reference = String(booking.bookingNumber || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -572,7 +574,7 @@ export default function OwnerBookings() {
                       <p><strong className="text-white">Vehicle:</strong> {booking.vehicleYear} {booking.vehicleMake} {booking.vehicleModel} {booking.vehicleTrim || ""}</p>
                       <p><strong className="text-white">Method:</strong> {booking.serviceMethod}</p>
                       <p><strong className="text-white">Scheduled:</strong> {booking.preferredDate || "Not specified"}{booking.preferredTime ? ` · ${booking.preferredTime}` : ""}</p>
-                      <p className="sm:col-span-2 rounded-xl border border-[#d6b779]/25 bg-[#d6b779]/[.06] p-3"><strong className="text-[#d6b779]">Service address:</strong> {bookingServiceAddress(booking.notes) ? <><span className="ml-2 text-white">{bookingServiceAddress(booking.notes)}</span> <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(bookingServiceAddress(booking.notes))}`} rel="noopener noreferrer" target="_blank" className="ml-2 font-semibold text-[#e5c995] underline">Maps</a></> : <span className="ml-2 text-amber-200">Missing — add before your appointment</span>}</p>
+                      <p className="sm:col-span-2 rounded-xl border border-[#d6b779]/25 bg-[#d6b779]/[.06] p-3"><strong className="text-[#d6b779]">Service address:</strong> {(booking.serviceAddress ?? bookingServiceAddress(booking.notes)) ? <><span className="ml-2 text-white">{(booking.serviceAddress ?? bookingServiceAddress(booking.notes))}</span> <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((booking.serviceAddress ?? bookingServiceAddress(booking.notes)))}`} rel="noopener noreferrer" target="_blank" className="ml-2 font-semibold text-[#e5c995] underline">Maps</a></> : <span className="ml-2 text-amber-200">Missing — add before your appointment</span>}</p>
                       <p><strong className="text-white">Booking total:</strong> <span className="font-semibold text-emerald-300">{booking.quotedPrice != null ? `$${booking.quotedPrice.toFixed(2)}` : "Not entered"}</span></p>
                     </div>
 
@@ -609,6 +611,7 @@ export default function OwnerBookings() {
                     )}
                   <BookingCertificateButton booking={booking} />
                   <DetailReport booking={booking} />
+                    {(booking.status === "completed" || booking.fieldWork?.state === "approved" || booking.fieldWork?.state === "awaiting_review") && <a href={`/owner/loyalty?booking=${encodeURIComponent(booking.id)}`} className="rounded-lg border border-[#d6b779]/40 px-4 py-3 text-sm font-semibold text-[#d6b779]">Loyalty card</a>}
                     {["confirmed", "completed"].includes(booking.status) && ((booking.customerPhone || booking.customerEmail) ? <button type="button" onClick={() => setReceiptBooking(booking)} className="rounded-lg border border-emerald-400/35 bg-emerald-400/12 px-4 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-400/20">Create receipt</button> : <button type="button" onClick={() => setEditingBooking(booking)} className="rounded-lg border border-amber-400/30 px-4 py-2 text-sm font-semibold text-amber-200">Add phone or email to send receipt</button>)}
 
                     {!canDelete && (
@@ -641,4 +644,5 @@ export default function OwnerBookings() {
     </div>
   );
 }
+
 

@@ -32,7 +32,7 @@ import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
 import { createBookingWithSlotProtection, BookingSlotConflictError, BookingSlotUnavailableError } from "@/lib/booking-slot";
 import { isDateString, normalizeBookingTime } from "@/lib/booking-availability";
 import { embedBookingPhotos } from "@/lib/booking-photos";
-import { customerVisibleBookingNotes } from "@/lib/booking-owner-details";
+import { bookingServiceAddress, customerVisibleBookingNotes } from "@/lib/booking-owner-details";
 
 function required(form: FormData, key: string) {
   const value = String(form.get(key) ?? "").trim();
@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
         try { bookingNumber = await ensureBookingReference(booking.id); }
         catch (error) { console.error("Could not assign booking reference:", booking.id, error); }
       }
-      numbered.push({ ...booking, bookingNumber, ...(workByBooking.has(booking.id) ? {fieldWork:workByBooking.get(booking.id)} : {}) });
+      numbered.push({ ...booking, serviceAddress: bookingServiceAddress(staff ? booking.notes : customerVisibleBookingNotes(booking.notes)), bookingNumber, ...(workByBooking.has(booking.id) ? {fieldWork:workByBooking.get(booking.id)} : {}) });
     }
     return NextResponse.json(staff ? numbered : numbered.map(booking => ({ ...booking, notes: customerVisibleBookingNotes(booking.notes) })), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
     if (!isDateString(preferredDate) || !normalizeBookingTime(preferredTime)) {
       return NextResponse.json({ success: false, message: "Choose an available booking date and time." }, { status: 400 });
     }
-    const serviceAddress = String(form.get("serviceAddress") || "").trim();
+    const serviceAddress = String(form.get("serviceAddress") || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 500);
     if (!serviceAddress) {
       return NextResponse.json({ success: false, message: "Enter the full address where we should detail your vehicle." }, { status: 400 });
     }
@@ -336,12 +336,12 @@ export async function POST(request: NextRequest) {
       quoteThreadId ? `Quote ID: ${quoteThreadId}` : null,
       `Vehicle type: ${String(form.get("vehicleType") || "Not specified")}`,
       `Preferred time: ${preferredTime || "Not specified"}`,
-      `Service address: ${serviceAddress || "Not specified"}`,
       `Interior condition: ${String(form.get("interiorCondition") || "Not specified")}`,
       `Condition notes: ${conditionTags.length ? conditionTagLabels(conditionTags).join(", ") : "None"}`,
       `Exterior condition: ${String(form.get("exteriorCondition") || "Not specified")}`,
       `SMS consent: ${smsConsent ? "Yes" : "No"}`,
       `Customer notes: ${customerNotes}`,
+      `Service address: ${serviceAddress}`,
     ].filter(Boolean).join("\n");
     const details = embedBookingPhotos(detailsText, attachments);
 
@@ -417,3 +417,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Unable to process booking request." }, { status: 400 });
   }
 }
+

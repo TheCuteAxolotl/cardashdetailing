@@ -1,3 +1,4 @@
+import {replaceBookingOwnerDetails} from "@/lib/booking-owner-details";
 import {prisma} from "@/lib/prisma";
 import {chicagoDay,nextService,serviceInMonth,type CashPlan} from "@/lib/cash-maintenance";
 
@@ -32,7 +33,7 @@ export async function syncPlanBookings(id:string, changed=false){
         continue;
       }
       ids.push(bookingId);
-      const fields={userId:plan.userId,vehicleId:plan.vehicleId,preferredTime:s.time,notes:[s.address,s.notes].filter(Boolean).join("\\n")||undefined,customerName:plan.customer,customerPhone:s.phone,serviceName:"Monthly plan · Maintenance detail",serviceMethod:"mobile",vehicleYear:s.year||"",vehicleMake:s.make||"",vehicleModel:s.model||"",preferredDate:serviceInMonth(month,s.ordinal,s.weekday),quotedPrice:plan.cents/100};
+      const fields={userId:plan.userId,vehicleId:plan.vehicleId,preferredTime:s.time,notes:replaceBookingOwnerDetails("",s.address||"",s.notes||"")||undefined,customerName:plan.customer,customerPhone:s.phone,serviceName:"Monthly plan · Maintenance detail",serviceMethod:"mobile",vehicleYear:s.year||"",vehicleMake:s.make||"",vehicleModel:s.model||"",preferredDate:serviceInMonth(month,s.ordinal,s.weekday),quotedPrice:plan.cents/100};
       await tx.booking.upsert({where:{id:bookingId},create:{...fields,id:bookingId,customerEmail:email,status:"confirmed"},update:{}});
       if(email)await tx.booking.updateMany({where:{id:bookingId,customerEmail:""},data:{customerEmail:email}});
       if(plan.pausedBookings?.includes(bookingId))await tx.booking.updateMany({where:{id:bookingId,status:"cancelled"},data:{...fields,status:"confirmed"}});

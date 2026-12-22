@@ -1,3 +1,4 @@
+import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { KEEP_SERVICE_KEY, replacePricingNoteLines, resolveOwnerPricing } from "@/lib/booking-catalog";
 import { loadCatalogSource } from "@/lib/booking-catalog-source";
 import { cleanConditionTags, withConditionNotes } from "@/lib/booking-conditions";
@@ -202,6 +203,7 @@ export async function PUT(
       }
     }
 
+    if (booking.status === "completed") await refreshBookingLoyalty(booking.id);
     return NextResponse.json(booking, { status: 200 });
   } catch (error) {
     console.error("Error updating booking:", error);
@@ -269,3 +271,4 @@ export async function DELETE(
     );
   }
 }
+

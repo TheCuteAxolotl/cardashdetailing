@@ -1,3 +1,5 @@
+import { bookingServiceAddress } from "@/lib/booking-owner-details";
+import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { NextRequest, NextResponse } from "next/server";
 import { archiveDeletion } from "@/lib/deletion-history";
 import { readTeams } from "@/lib/detailer-teams";
@@ -105,7 +107,7 @@ export async function GET(req: NextRequest) {
         })),
         bookings: bookings.map(({ notes, ...b }) => ({
           ...b,
-          address: notes?.match(/^Service address: (.+)$/m)?.[1] || "",
+          address: bookingServiceAddress(notes),
         })),
         asOf: new Date().toISOString(),
       },
@@ -347,8 +349,10 @@ export async function PATCH(req: NextRequest) {
     // Send after commit so a failed or rolled-back job update cannot trigger Discord.
     // Webhook errors are logged but must not undo the completed job action.
     if (notification) await notifyJobDiscord(notification);
+    if (["submit", "approve"].includes(String(b.action))) await refreshBookingLoyalty(String(b.id || b.bookingId || ""));
     return NextResponse.json({ success: true }, { headers: noStore });
   } catch (e) {
     return jobResponseError(e);
   }
 }
+

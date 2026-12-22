@@ -10,6 +10,7 @@ export type EditableBooking = {
   fieldWork?: {state:string;lead:string;team:string};
   id: string;
   bookingNumber?: string;
+  serviceAddress?: string;
   serviceName: string;
   customerName: string;
   customerPhone: string;
@@ -68,7 +69,7 @@ export default function BookingDetailsEditor({
   onCalendarColorChange?: (color: string) => Promise<void> | void;
 }) {
   const [draft, setDraft] = useState<FormFields>({
-    serviceAddress: bookingServiceAddress(booking.notes),
+    serviceAddress: booking.serviceAddress ?? bookingServiceAddress(booking.notes),
     ownerNotes: bookingOwnerNotes(booking.notes),
     customerName: booking.customerName || "",
     customerPhone: booking.customerPhone || "",
@@ -286,4 +287,5 @@ export default function BookingDetailsEditor({
     </div>
   );
 }
+
 
