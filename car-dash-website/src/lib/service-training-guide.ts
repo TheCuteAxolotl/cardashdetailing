@@ -221,10 +221,10 @@ export const TRAINING_GUIDES: Record<string, TrainingGuide> = {
     "Remove gently rather than scraping paint, then rinse and inspect.",
     "Reapply paint protection if the remover affected the existing layer."
   ]),
-  "underbody": guide("Underbody Cleaning", "Clean accessible undercarriage areas", ["Approved low-pressure wash equipment", "PPE", "Drainage controls"], [
+  "underbody": guide("Undercarriage Deep Cleaning", "Clean accessible undercarriage areas", ["Approved wash and foam equipment", "Compatible underbody cleaner", "PPE", "Drainage controls"], [
     "Check vehicle clearance and access; never crawl under an inadequately supported vehicle.",
     "Inspect sensors, electrical components and corrosion-sensitive areas.",
-    "Remove loose salt and road debris from safely accessible surfaces with controlled rinsing.",
+    "Pre-rinse loose debris, apply a compatible cleaning solution per its label and vehicle requirements, then rinse thoroughly before it dries.",
     "Manage runoff, avoid forcing water into electrical equipment, and inspect before release."
   ]),
 };
@@ -238,7 +238,7 @@ export function findTrainingGuide(name: string, id = ""): TrainingGuide {
   if (/iron/.test(key)) return TRAINING_GUIDES.iron;
   if (/clay/.test(key)) return TRAINING_GUIDES.clay;
   if (/bug|tar/.test(key)) return TRAINING_GUIDES["bug-tar"];
-  if (/underbody/.test(key)) return TRAINING_GUIDES.underbody;
+  if (/underbody|undercarriage/.test(key)) return TRAINING_GUIDES.underbody;
   if (/engine/.test(key)) return TRAINING_GUIDES.engine;
   if (/leather/.test(key)) return TRAINING_GUIDES.leather;
   if (/sealant/.test(key)) return TRAINING_GUIDES.sealant;

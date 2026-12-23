@@ -17,6 +17,9 @@ import {
   DEFAULT_BOOKING_PRICING,
   DISCOUNT_CODES_KEY,
   STANDALONE_HEADLIGHT_SERVICE_ID,
+  STANDALONE_UNDERCARRIAGE_SERVICE_ID,
+  undercarriageService,
+  isUndercarriageServiceName,
   calculateDiscount,
   describeDiscount,
   discountAppliesToTarget,
@@ -235,6 +238,15 @@ export async function POST(request: NextRequest) {
       bookingDiscountTarget = `package:${pricingPage}:${selected.pkg.id}`;
       durationTarget = `package:${pricingPage}:${selected.pkg.id}:${selected.key}`;
       allowAddOns = true;
+    } else if (serviceId === STANDALONE_UNDERCARRIAGE_SERVICE_ID) {
+      const service = undercarriageService(bookingPricing);
+      if (!service) return NextResponse.json({ success: false, message: "Undercarriage cleaning is not available." }, { status: 409 });
+      serviceName = service.title;
+      baseTotal = service.price;
+      source = "Standalone Undercarriage Deep Cleaning";
+      bookingDiscountTarget = `service:${service.id}`;
+      durationTarget = bookingDiscountTarget;
+      allowAddOns = false;
     } else if (serviceId === STANDALONE_HEADLIGHT_SERVICE_ID) {
       serviceName = "Headlight Restoration";
       baseTotal = bookingPricing.headlightStandalonePrice;
@@ -250,7 +262,16 @@ export async function POST(request: NextRequest) {
 
       bookingDiscountTarget = `service:${service.id}`;
       durationTarget = bookingDiscountTarget;
-      if (service.title.trim().toLowerCase() === "headlight restoration") {
+      if (isUndercarriageServiceName(service.title)) {
+        const undercarriage = undercarriageService(bookingPricing);
+        if (!undercarriage) return NextResponse.json({ success: false, message: "Undercarriage cleaning is not available." }, { status: 409 });
+        serviceName = undercarriage.title;
+        baseTotal = undercarriage.price;
+        source = "Standalone Undercarriage Deep Cleaning";
+        bookingDiscountTarget = `service:${undercarriage.id}`;
+        durationTarget = bookingDiscountTarget;
+        allowAddOns = false;
+      } else if (service.title.trim().toLowerCase() === "headlight restoration") {
         serviceName = "Headlight Restoration";
         baseTotal = bookingPricing.headlightStandalonePrice;
         source = "Standalone Headlight Restoration";
@@ -278,8 +299,8 @@ export async function POST(request: NextRequest) {
     const addOnTotal = selectedAddOns.reduce((sum, item) => sum + Number(item?.price || 0), 0);
     const promotionRow=await prisma.siteContent.findUnique({where:{key:PROMOTIONS_KEY}});
     const promotions=parsePromotions(promotionRow?.value);
-    const category=pricingPage && packageId ? pricingPage : serviceId===STANDALONE_HEADLIGHT_SERVICE_ID ? "service" : serviceId ? (await prisma.service.findUnique({where:{id:serviceId},select:{category:true}}))?.category || "service" : "service";
-    const promoId=packageId || serviceId;
+    const category=pricingPage && packageId ? pricingPage : (serviceId===STANDALONE_HEADLIGHT_SERVICE_ID || bookingDiscountTarget===`service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}`) ? "service" : serviceId ? (await prisma.service.findUnique({where:{id:serviceId},select:{category:true}}))?.category || "service" : "service";
+    const promoId=packageId || (bookingDiscountTarget===`service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}` ? STANDALONE_UNDERCARRIAGE_SERVICE_ID : serviceId);
     const mainSale=!quoteThreadId && promoId ? matchingPromotion(promotions,category,promoId,packageId?"package":"service") : null;
     const saleBase=promotionalPrice(baseTotal,mainSale);
     const discountedAddOnTotal=selectedAddOns.reduce((sum,item)=>sum+promotionalPrice(Number(item?.price||0), matchingPromotion(promotions,"addon",item?.id||"","addon")),0);

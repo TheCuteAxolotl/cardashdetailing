@@ -6,6 +6,7 @@ import type { SiteContent } from "@/lib/site-defaults";
 import { SERVICE_AREAS } from "@/lib/seo";
 import type { PromotionSettings } from "@/lib/promotions";
 import type { PricingPageConfig } from "@/lib/pricing-config";
+import { parseBookingPricingConfig, undercarriageService, UNDERCARRIAGE_DESCRIPTION } from "@/lib/booking-pricing";
 import DynamicGallery from "@/components/DynamicGallery";
 import ReviewList from "@/components/ReviewList";
 import CarWash3D from "@/components/CarWash3D";
@@ -33,6 +34,7 @@ export default function HomeExperience({
   hero360Frames = [],
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const undercarriage = undercarriageService(parseBookingPricingConfig(content.bookingPricingConfig));
   const { data: reviewData } = useGoogleReviews();
 
   // On a full page load the hero waits for the brand intro curtain. When the
@@ -246,6 +248,11 @@ export default function HomeExperience({
             <p className="max-w-2xl text-sm leading-7 text-black/48">Choose your vehicle size and the level of detail you want. If it needs paint correction, a coating, heavy cleanup, or something out of the ordinary, send us a few photos and we’ll quote it exactly.</p>
           </div>
           <HomePackagePricing config={pricingConfig} mediaItems={pricingMedia} promotions={promotions} />
+          {undercarriage && <article className="mt-8 flex flex-col gap-4 rounded-2xl border border-black/[.1] bg-[#f8f7f4] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div><h3 className="text-xl font-semibold">{undercarriage.title} · ${undercarriage.price.toFixed(0)}</h3>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-black/65">{UNDERCARRIAGE_DESCRIPTION} Book on its own or add to a detail.</p></div>
+            <a href={`/?service=${undercarriage.id}#book`} className="shrink-0 rounded-full bg-[#171411] px-5 py-3 text-center text-sm font-semibold text-white">Book service</a>
+          </article>}
           <div className={`${styles.chipRow} mt-8 border-t border-black/[.08] pt-6`}>
             <a href="/interior-detailing">Interior only</a>
             <a href="/exterior-detailing">Exterior only</a>

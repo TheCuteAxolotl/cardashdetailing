@@ -1,5 +1,5 @@
 import { DEFAULT_PRICING_PAGES } from "@/lib/pricing-config";
-import { DEFAULT_BOOKING_PRICING } from "@/lib/booking-pricing";
+import { DEFAULT_BOOKING_PRICING, parseBookingPricingConfig } from "@/lib/booking-pricing";
 
 export const SITE_DEFAULTS = {
   heroEyebrow: "South Elgin, IL · Mobile car and boat detailing",
@@ -237,6 +237,7 @@ export function normalizeLegacySiteContent<T extends Record<string, string>>(con
       if (key === "pricingPackagesConfig" || key === "pricingExteriorConfig" || key === "pricingInteriorConfig") {
         return [key, normalizeLegacyPricingCopy(normalized)];
       }
+      if (key === "bookingPricingConfig") return [key, JSON.stringify(parseBookingPricingConfig(normalized))];
       return [key, normalized];
     })
   ) as T;

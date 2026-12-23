@@ -1,5 +1,6 @@
 "use client";
 import SitePhoto from "@/components/SitePhoto";
+import { STANDALONE_UNDERCARRIAGE_SERVICE_ID, UNDERCARRIAGE_DESCRIPTION } from "@/lib/booking-pricing";
 import type { PricingPackage, PricingPageConfig, VehicleClass } from "@/lib/pricing-config";
 import { DEFAULT_PRICING_PAGES, VEHICLE_LABELS } from "@/lib/pricing-config";
 
@@ -108,6 +109,7 @@ export default function BookingServiceCatalog({
               <p className="text-sm font-semibold text-[#f4efe5]">{service.title}</p>
               {checked && <span className="text-xs font-semibold text-[#e5c995]">Selected</span>}
             </div>
+            {service.id === STANDALONE_UNDERCARRIAGE_SERVICE_ID && <p className="mt-2 text-xs leading-5 text-white/65">{UNDERCARRIAGE_DESCRIPTION}</p>}
             <p className="mt-3 text-sm font-semibold text-[#e5c995]">{service.pricingType === "fixed" && service.price > 0 ? "$" + service.price.toFixed(0) : "Custom quote required"}</p>
           </button>;
         })}

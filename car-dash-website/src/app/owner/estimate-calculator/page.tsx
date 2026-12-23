@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_PRICING_PAGES, VEHICLE_LABELS, type VehicleClass, parsePricingConfig } from "@/lib/pricing-config";
-import { DEFAULT_BOOKING_PRICING, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, type BookingPricingConfig } from "@/lib/booking-pricing";
+import { DEFAULT_BOOKING_PRICING, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, STANDALONE_UNDERCARRIAGE_SERVICE_ID, UNDERCARRIAGE_ADD_ON_ID, undercarriageService, isUndercarriageServiceName, type BookingPricingConfig } from "@/lib/booking-pricing";
 import { recommendedServiceMinutes, recommendedAddOnMinutes } from "@/lib/booking-duration";
 
 type ServiceOption = { id: string; title: string; description?: string; category?: string; price: number; startingPrice?: number | null; pricingType: string; active: boolean };
@@ -63,7 +63,12 @@ export default function EstimateCalculatorPage() {
     const headlightKey = `service:${STANDALONE_HEADLIGHT_SERVICE_ID}`;
     items.push({key:headlightKey,durationKey:headlightKey,name:"Headlight Restoration",price:pricing.headlightStandalonePrice,
       duration:pricing.serviceDurations[headlightKey] ?? pricing.headlightStandaloneDuration,group:"Standalone"});
-    for (const service of services.filter((item) => item.active && item.title.trim().toLowerCase() !== "headlight restoration")) {
+    const undercarriage = undercarriageService(pricing);
+    if (undercarriage) {
+      const key = `service:${undercarriage.id}`;
+      items.push({key,durationKey:key,name:undercarriage.title,price:undercarriage.price,duration:pricing.serviceDurations[key] ?? recommendedServiceMinutes(key, undercarriage.title),group:"Standalone"});
+    }
+    for (const service of services.filter((item) => item.active && item.title.trim().toLowerCase() !== "headlight restoration" && !isUndercarriageServiceName(item.title))) {
       const key = `service:${service.id}`;
       const fixed = service.pricingType === "fixed" && Number(service.price) > 0;
       items.push({key,durationKey:key,name:service.title,price:fixed ? Number(service.price) : Number(service.startingPrice || 0),
@@ -72,7 +77,9 @@ export default function EstimateCalculatorPage() {
     }
     return items;
   }, [vehicle,pages,pricing,services]);
-  const addons = useMemo(() => pricing.addOns.filter(item=>item.active),[pricing]);
+  const standaloneUndercarriage = selectedServices.includes(`service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}`);
+  const onlyUndercarriage = standaloneUndercarriage && selectedServices.length === 1;
+  const addons = useMemo(() => pricing.addOns.filter(item=>item.active && !onlyUndercarriage && !(standaloneUndercarriage && item.id === UNDERCARRIAGE_ADD_ON_ID)),[pricing,onlyUndercarriage,standaloneUndercarriage]);
   const pickedServices = choices.filter(item=>selectedServices.includes(item.key));
   const pickedAddOns = addons.filter(item=>selectedAddOns.includes(item.id));
   const serviceCost = pickedServices.reduce((sum,item)=>sum+item.price,0);

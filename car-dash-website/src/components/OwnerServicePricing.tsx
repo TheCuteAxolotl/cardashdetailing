@@ -1,6 +1,7 @@
 "use client";
 
 import NumberInput from "@/components/NumberInput";
+import { STANDALONE_UNDERCARRIAGE_SERVICE_ID } from "@/lib/booking-pricing";
 import { AddOnCards, ConditionTags } from "@/components/BookingExtras";
 import { VEHICLE_LABELS, type VehicleClass } from "@/lib/pricing-config";
 import {
@@ -127,14 +128,14 @@ export default function OwnerServicePricing({ value, onChange, source, loading, 
             )}
           </div>
 
-          <div className="mt-4">
+          {value.serviceKey !== `service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}` && <div className="mt-4">
             <p className="text-xs text-white/55">Add-ons</p>
             {addOns.length === 0 ? (
               <p className="mt-2 text-xs text-white/40">{loading ? "Loading add-ons…" : "No active add-ons. Add them in Booking settings."}</p>
             ) : (
               <div className="mt-2"><AddOnCards addOns={addOns} selected={value.addOnIds} onToggle={toggleAddOn} priceFor={listPrice} /></div>
             )}
-          </div>
+          </div>}
 
           <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3 text-sm" aria-live="polite">
             {!preview ? (

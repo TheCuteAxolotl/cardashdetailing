@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { BUSINESS_PHONE, BUSINESS_PHONE_DISPLAY } from "@/lib/constants";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./express-detail.module.css";
+import { getSiteContent } from "@/lib/site-content";
+import { parseBookingPricingConfig, undercarriageService, UNDERCARRIAGE_DESCRIPTION } from "@/lib/booking-pricing";
 
 export const metadata: Metadata = pageMetadata({
   title: "Express Detail | Affordable Mobile Car Cleaning",
@@ -27,7 +29,9 @@ const groups = [
   },
 ] as const;
 
-export default function ExpressDetailPage() {
+export default async function ExpressDetailPage() {
+  const content = await getSiteContent();
+  const undercarriage = undercarriageService(parseBookingPricingConfig(content.bookingPricingConfig));
   return (
     <main className={`min-h-screen ${styles.page}`}>
       <section className="mx-auto max-w-[1120px] px-5 py-12 sm:px-8 sm:py-20">
@@ -53,12 +57,22 @@ export default function ExpressDetailPage() {
                   </div>
                   <div className={`text-base font-medium ${styles.muted}`}>Up to {service.minutes} min</div>
                   <div className={`text-3xl font-semibold tracking-tight ${styles.price}`}>${service.price}</div>
-                  <a href={`/quote?package=${encodeURIComponent("Car Dash Express – " + service.name)}`} className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 py-3 text-sm font-semibold ${styles.quote}`}>Request quote</a>
+                  <div className="flex flex-col gap-2">
+                    <a href={`/quote?package=${encodeURIComponent("Car Dash Express – " + service.name)}`} className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 py-3 text-sm font-semibold ${styles.quote}`}>Request quote</a>
+                    {undercarriage && <a href={`/quote?package=${encodeURIComponent("Car Dash Express – " + service.name + " + " + undercarriage.title + " ($" + undercarriage.price.toFixed(0) + " add-on)")}`} className={`text-center text-xs underline underline-offset-4 ${styles.gold}`}>Add undercarriage +${undercarriage.price.toFixed(0)}</a>}
+                  </div>
                 </article>
               ))}
             </section>
           ))}
         </div>
+        {undercarriage && <section className={`mt-8 rounded-2xl border p-6 sm:p-8 ${styles.info}`}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 className="text-2xl font-semibold">{undercarriage.title} <span className={styles.price}>${undercarriage.price.toFixed(0)}</span></h2>
+              <p className={`mt-2 max-w-2xl text-sm leading-6 ${styles.muted}`}>{UNDERCARRIAGE_DESCRIPTION} Available standalone or as an Express add-on.</p>
+            </div><a href={`/?service=${undercarriage.id}#book`} className={`inline-flex min-h-11 items-center justify-center rounded-full px-5 py-3 text-sm font-semibold ${styles.quote}`}>Book standalone</a>
+          </div>
+        </section>}
         <section className={`mt-10 rounded-2xl border p-6 sm:p-8 ${styles.info}`}>
           <h2 className="text-2xl font-semibold tracking-tight">How Express works</h2>
           <div className="mt-5 grid gap-6 sm:grid-cols-3">

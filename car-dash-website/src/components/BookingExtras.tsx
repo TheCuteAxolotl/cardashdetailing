@@ -80,7 +80,7 @@ const ADD_ON_INFO: Record<string, string> = {
   "wheel-coating": "Protects wheel faces so brake dust washes off more easily.",
   "trim-protection": "Restores and protects faded exterior plastic trim.",
   "bug-tar": "Safely removes bug splatter and road tar from paint and glass.",
-  "underbody": "Rinses salt and grime from the underside of the vehicle.",
+  "underbody": "Pre-rinse, professional cleaning solution and thorough rinse of accessible underbody surfaces to remove road salt, dirt and grime. Same price for every vehicle size; no undercoating.",
   "headlight-restoration": "Removes yellowing from headlight lenses and protects them.",
 };
 

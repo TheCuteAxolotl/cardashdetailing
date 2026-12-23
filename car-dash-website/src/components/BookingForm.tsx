@@ -14,6 +14,10 @@ import {
   DEFAULT_BOOKING_PRICING,
   DiscountCode,
   STANDALONE_HEADLIGHT_SERVICE_ID,
+  STANDALONE_UNDERCARRIAGE_SERVICE_ID,
+  UNDERCARRIAGE_NAME,
+  undercarriageService,
+  isUndercarriageServiceName,
   calculateDiscount,
   parseBookingPricingConfig,
   addOnIncludedInPackage,
@@ -209,17 +213,20 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   );
 
   const isStandaloneHeadlight = form.serviceId === STANDALONE_HEADLIGHT_SERVICE_ID || selectedService?.title.trim().toLowerCase() === "headlight restoration";
+  const isStandaloneUndercarriage = form.serviceId === STANDALONE_UNDERCARRIAGE_SERVICE_ID || isUndercarriageServiceName(selectedService?.title);
+  const undercarriage = undercarriageService(bookingPricing);
   const quoteLocked = Boolean(quote);
 
   const baseTotal = useMemo(() => {
     if (packageSelection) return packageSelection.price;
     if (quote?.quotedPrice && quote.quotedPrice > 0) return quote.quotedPrice;
     if (isStandaloneHeadlight) return bookingPricing.headlightStandalonePrice;
+    if (isStandaloneUndercarriage) return undercarriage?.price ?? null;
     if (selectedService?.pricingType === "fixed" && selectedService.price > 0) return selectedService.price;
     return null;
-  }, [packageSelection, quote?.quotedPrice, isStandaloneHeadlight, bookingPricing.headlightStandalonePrice, selectedService]);
+  }, [packageSelection, quote?.quotedPrice, isStandaloneHeadlight, bookingPricing.headlightStandalonePrice, isStandaloneUndercarriage, undercarriage?.price, selectedService]);
 
-  const allowCarAddOns = Boolean(baseTotal) && !quoteLocked && !isStandaloneHeadlight && (
+  const allowCarAddOns = Boolean(baseTotal) && !quoteLocked && !isStandaloneHeadlight && !isStandaloneUndercarriage && (
     Boolean(packageSelection) || !String(selectedService?.category || "").toLowerCase().includes("marine")
   );
 
@@ -229,8 +236,8 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     [allowCarAddOns, activeAddOns, form.addOns]
   );
   const addOnTotal = useMemo(() => selectedAddOns.reduce((sum, item) => sum + Number(item.price || 0), 0), [selectedAddOns]);
-  const saleCategory=packageSelection?.pricingPage || (isStandaloneHeadlight ? "service" : String(selectedService?.category || "service"));
-  const saleId=packageSelection?.packageId || (isStandaloneHeadlight ? STANDALONE_HEADLIGHT_SERVICE_ID : selectedService?.id || "");
+  const saleCategory=packageSelection?.pricingPage || (isStandaloneHeadlight || isStandaloneUndercarriage ? "service" : String(selectedService?.category || "service"));
+  const saleId=packageSelection?.packageId || (isStandaloneHeadlight ? STANDALONE_HEADLIGHT_SERVICE_ID : isStandaloneUndercarriage ? STANDALONE_UNDERCARRIAGE_SERVICE_ID : selectedService?.id || "");
   const autoSale=quoteLocked || !saleId ? null : matchingPromotion(promotions,saleCategory,saleId,packageSelection?"package":"service");
   const saleBase=baseTotal==null?null:promotionalPrice(baseTotal,autoSale);
   const discountedAddOns=selectedAddOns.map(item=>({...item, salePrice:promotionalPrice(item.price,matchingPromotion(promotions,"addon",item.id,"addon"))}));
@@ -238,8 +245,8 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   const subtotal = baseTotal == null ? null : Math.max(0, (saleBase ?? baseTotal) + saleAddOnTotal);
   const durationTarget = packageSelection
     ? `package:${packageSelection.pricingPage}:${packageSelection.packageId}:${packageSelection.vehicleClass}`
-    : isStandaloneHeadlight ? `service:${STANDALONE_HEADLIGHT_SERVICE_ID}` : selectedService ? `service:${selectedService.id}` : null;
-  const durationServiceName = packageSelection?.packageName || quote?.subject || selectedService?.title || (isStandaloneHeadlight ? "Headlight Restoration" : "Detail");
+    : isStandaloneHeadlight ? `service:${STANDALONE_HEADLIGHT_SERVICE_ID}` : isStandaloneUndercarriage ? `service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}` : selectedService ? `service:${selectedService.id}` : null;
+  const durationServiceName = packageSelection?.packageName || quote?.subject || selectedService?.title || (isStandaloneHeadlight ? "Headlight Restoration" : isStandaloneUndercarriage ? UNDERCARRIAGE_NAME : "Detail");
   const baseMinutes = durationTarget ? bookingPricing.serviceDurations[durationTarget] ?? recommendedServiceMinutes(durationTarget, durationServiceName) : recommendedServiceMinutes(null, durationServiceName);
   const estimatedDuration = totalBookingMinutes(durationServiceName, selectedAddOns, baseMinutes);
   const needsOdorQuote = selectedAddOns.some((item) => item.quoteRequired);
@@ -305,6 +312,11 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
 
     if (parts[0] === "service") {
       const id = parts.slice(1).join(":");
+      if (id === STANDALONE_UNDERCARRIAGE_SERVICE_ID) {
+        setCategory("other");
+        setForm(current => ({ ...current, serviceId: id, quoteThreadId: "", selectedPackage: UNDERCARRIAGE_NAME, addOns: [] }));
+        return;
+      }
       if (id === STANDALONE_HEADLIGHT_SERVICE_ID) {
         setForm((current) => ({
           ...current,
@@ -435,6 +447,13 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
 
       if (requestedService) {
         const requestedLower = requestedService.toLowerCase();
+        if (requestedService === STANDALONE_UNDERCARRIAGE_SERVICE_ID || isUndercarriageServiceName(requestedService)) {
+          if (!cancelled) {
+            setCategory("other");
+            setForm(current => ({ ...current, serviceId: STANDALONE_UNDERCARRIAGE_SERVICE_ID, selectedPackage: UNDERCARRIAGE_NAME, addOns: [] }));
+          }
+          return;
+        }
         if (requestedLower.includes("headlight restoration")) {
           if (!cancelled) setForm((current) => ({ ...current, serviceId: STANDALONE_HEADLIGHT_SERVICE_ID, selectedPackage: "Headlight Restoration", addOns: [] }));
           return;
@@ -442,6 +461,11 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
         const match = loadedServices.find((service) => service.id === requestedService || service.title.toLowerCase() === requestedLower);
         if (!match) return;
         if (!cancelled) {
+          if (isUndercarriageServiceName(match.title)) {
+            setCategory("other");
+            setForm(current => ({ ...current, serviceId: STANDALONE_UNDERCARRIAGE_SERVICE_ID, selectedPackage: UNDERCARRIAGE_NAME, addOns: [] }));
+            return;
+          }
           setForm((current) => ({ ...current, serviceId: match.id, selectedPackage: match.title, addOns: [] }));
           if (match.pricingType !== "fixed" || match.price <= 0) setSetupMessage(`${match.title} needs an exact quote before booking. Use Request a Quote, then book after accepting the final price.`);
         }
@@ -562,6 +586,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     try {
       const body = new FormData();
       Object.entries(form).forEach(([key, value]) => body.append(key, Array.isArray(value) ? JSON.stringify(value) : String(value)));
+      body.set("addOns", JSON.stringify(selectedAddOns.map(item => item.id)));
       if (form.smsConsent) body.append("smsDisclosureVersion", SMS_DISCLOSURE_VERSION);
       body.append("displayedBookingTotal", String(bookingTotal));
       body.append("discountCode", appliedDiscount?.code || "");
@@ -584,10 +609,10 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     }
   };
 
-  const databaseServices = services.filter((service) => service.active && service.title.trim().toLowerCase() !== "headlight restoration");
+  const databaseServices = services.filter((service) => service.active && service.title.trim().toLowerCase() !== "headlight restoration" && !isUndercarriageServiceName(service.title));
 
   const stageNames = ["Choose your detail", "Plan your visit", "Review"] as const;
-  const selectedName = packageSelection?.packageName || (quoteLocked ? form.selectedPackage : selectedService?.title || (isStandaloneHeadlight ? "Headlight Restoration" : ""));
+  const selectedName = packageSelection?.packageName || (quoteLocked ? form.selectedPackage : selectedService?.title || (isStandaloneHeadlight ? "Headlight Restoration" : isStandaloneUndercarriage ? UNDERCARRIAGE_NAME : ""));
   const selectedVehicleSize = packageSelection ? VEHICLE_LABELS[packageSelection.vehicleClass] : form.vehicleType;
   const serviceReady = Boolean(baseTotal != null && baseTotal > 0 && selectedName && !setupMessage && !needsOdorQuote);
   const scheduleReady = Boolean(form.preferredDate && form.preferredTime && slots.includes(form.preferredTime));
@@ -683,7 +708,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
               vehicleClass={vehicleTypeToClass(form.vehicleType)}
               selected={serviceChoiceValue}
               onSelect={chooseBookingOption}
-              otherServices={databaseServices}
+              otherServices={undercarriage ? [undercarriage, ...databaseServices] : databaseServices}
               standaloneId={STANDALONE_HEADLIGHT_SERVICE_ID}
               headlightPrice={bookingPricing.headlightStandalonePrice}
             />}
@@ -705,7 +730,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
               <optgroup label="Full Detailing">{pricingConfigs.packages.packages.map((pkg) => <option key={`packages-${pkg.id}`} value={`package:packages:${pkg.id}`}>{pkg.name}</option>)}</optgroup>
               <optgroup label="Interior Only">{pricingConfigs.interior.packages.map((pkg) => <option key={`interior-${pkg.id}`} value={`package:interior:${pkg.id}`}>{pkg.name}</option>)}</optgroup>
               <optgroup label="Exterior Only">{pricingConfigs.exterior.packages.map((pkg) => <option key={`exterior-${pkg.id}`} value={`package:exterior:${pkg.id}`}>{pkg.name}</option>)}</optgroup>
-              <optgroup label="Standalone"><option value={`service:${STANDALONE_HEADLIGHT_SERVICE_ID}`}>Headlight Restoration — ${bookingPricing.headlightStandalonePrice.toFixed(0)}</option></optgroup>
+              <optgroup label="Standalone"><option value={`service:${STANDALONE_HEADLIGHT_SERVICE_ID}`}>Headlight Restoration — ${bookingPricing.headlightStandalonePrice.toFixed(0)}</option>{undercarriage && <option value={`service:${undercarriage.id}`}>{undercarriage.title} — ${undercarriage.price.toFixed(0)}</option>}</optgroup>
               {databaseServices.length > 0 && <optgroup label="Other Services">{databaseServices.map((service) => <option key={service.id} value={`service:${service.id}`}>{service.title} — {formatPricingType(service)}</option>)}</optgroup>}
             </select>
             </label>
@@ -727,7 +752,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
         </section>
       )}
 
-      {serviceReady && (
+      {serviceReady && !isStandaloneUndercarriage && (
         <section className="border-t border-white/8 pt-6" aria-labelledby="booking-condition-title">
           <div className="flex items-baseline justify-between gap-3"><h3 id="booking-condition-title" className="font-semibold">Anything else we should know?</h3><span className="text-xs text-white/40">Optional</span></div>
           <p className="mb-3 mt-1 text-xs text-white/45">Tap anything that applies so we bring the right tools. This doesn&apos;t change your price.</p>

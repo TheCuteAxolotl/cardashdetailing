@@ -40,6 +40,7 @@ export function recommendedServiceMinutes(target: string | null | undefined, nam
     return Math.min(960, base + index * 30);
   }
   const normalized = name.toLowerCase();
+  if (/undercarriage|underbody/.test(normalized)) return 30;
   if (/headlight/.test(normalized)) return 90;
   if (/ceramic coating|ceramic application/.test(normalized)) return 600;
   if (/paint correction|three.step|3.step/.test(normalized)) return 360;
@@ -58,6 +59,7 @@ export function recommendedAddOnMinutes(name: string, id = "") {
   if (/odor-severe|severe odor|odor restoration/.test(value)) return 240;
   if (/odor-smoke|smoke odor|cigarette|cannabis/.test(value)) return 150;
   if (/odor-general|general odor|odor treatment|odor-focused/.test(value)) return 90;
+  if (/undercarriage|underbody/.test(value)) return 15;
   if (/headlight/.test(value)) return 90;
   if (/pet.hair.heavy/.test(value)) return 90;
   if (/pet.hair/.test(value)) return 45;

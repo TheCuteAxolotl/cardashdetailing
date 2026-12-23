@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   DiscountCode,
   STANDALONE_HEADLIGHT_SERVICE_ID,
+  parseBookingPricingConfig, undercarriageService, isUndercarriageServiceName,
   isDiscountExpired,
   normalizeDiscountCode,
 } from "@/lib/booking-pricing";
@@ -65,9 +66,11 @@ export default function PromoCodesPage() {
           }))
         );
         targets.push({ value: `service:${STANDALONE_HEADLIGHT_SERVICE_ID}`, label: "Headlight Restoration", group: "Standalone" });
+        const undercarriage = undercarriageService(parseBookingPricingConfig(content.bookingPricingConfig));
+        if (undercarriage) targets.push({ value: `service:${undercarriage.id}`, label: undercarriage.title, group: "Standalone" });
         if (Array.isArray(serviceData)) {
           targets.push(...serviceData
-            .filter(service => service.active && service.pricingType === "fixed" && Number(service.price) > 0 && service.title.trim().toLowerCase() !== "headlight restoration")
+            .filter(service => service.active && service.pricingType === "fixed" && Number(service.price) > 0 && service.title.trim().toLowerCase() !== "headlight restoration" && !isUndercarriageServiceName(service.title))
             .map(service => ({ value: `service:${service.id}`, label: service.title, group: "Other Services" })));
         }
         if (cancelled) return;

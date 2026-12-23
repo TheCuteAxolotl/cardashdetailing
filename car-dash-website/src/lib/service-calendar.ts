@@ -24,7 +24,7 @@ export function serviceCategory(value?: string | null) {
     : /\bexpress\b/.test(name) ? "express"
     : /interior.*exterior|exterior.*interior|\b(full|signature|essential|premium|complete) (car )?detail\b/.test(name) ? "full"
     : /interior|seat shampoo|carpet|extraction|pet hair|odor|headliner/.test(name) ? "interior"
-    : /exterior|hand wash|\bwash\b|wheel|headlight|engine bay|wax|sealant/.test(name) ? "exterior"
+    : /exterior|hand wash|\bwash\b|wheel|headlight|engine bay|wax|sealant|undercarriage|underbody/.test(name) ? "exterior"
     : /\bceramic\b|\bcoating\b/.test(name) ? "ceramic"
     : "other";
   return SERVICE_COLORS.find(category => category.key === key)!;

@@ -1,7 +1,7 @@
 // Shared by the owner booking form (browser), the booking APIs and invoice
 // creation. Pure functions only: no database access, safe to bundle client-side.
 import { DEFAULT_PRICING_PAGES, VEHICLE_LABELS, parsePricingConfig, type VehicleClass } from "@/lib/pricing-config";
-import { addOnIncludedInPackage, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, type BookingAddOn } from "@/lib/booking-pricing";
+import { addOnIncludedInPackage, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, STANDALONE_UNDERCARRIAGE_SERVICE_ID, undercarriageService, type BookingAddOn } from "@/lib/booking-pricing";
 import { recommendedServiceMinutes, totalBookingMinutes } from "@/lib/booking-duration";
 
 /** The saved site-content values the catalog is built from. */
@@ -68,10 +68,17 @@ export function catalogServices(source: CatalogSource, vehicleClass: VehicleClas
       durationTarget: `service:${STANDALONE_HEADLIGHT_SERVICE_ID}`,
     });
   }
+  const undercarriage = undercarriageService(pricing);
+  if (undercarriage) services.push({
+    key: `service:${undercarriage.id}`,
+    group: "Other services", label: undercarriage.title, serviceName: undercarriage.title,
+    price: undercarriage.price, durationTarget: `service:${undercarriage.id}`,
+  });
   return services;
 }
 
 export function catalogAddOns(source: CatalogSource, serviceKey?: string): BookingAddOn[] {
+  if (serviceKey === `service:${STANDALONE_UNDERCARRIAGE_SERVICE_ID}`) return [];
   const [type, page, packageId] = (serviceKey || "").split(":");
   return parseBookingPricingConfig(source.bookingPricingConfig).addOns.filter((item) => item.active && item.price >= 0 && !(type === "package" && addOnIncludedInPackage(page, packageId, item.id)));
 }

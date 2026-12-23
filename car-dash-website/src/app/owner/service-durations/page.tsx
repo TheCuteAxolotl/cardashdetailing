@@ -2,7 +2,7 @@
 
 import NumberInput from "@/components/NumberInput";
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_BOOKING_PRICING, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, type BookingPricingConfig } from "@/lib/booking-pricing";
+import { DEFAULT_BOOKING_PRICING, parseBookingPricingConfig, STANDALONE_HEADLIGHT_SERVICE_ID, undercarriageService, isUndercarriageServiceName, type BookingPricingConfig } from "@/lib/booking-pricing";
 import { recommendedAddOnMinutes, recommendedServiceMinutes } from "@/lib/booking-duration";
 import { DEFAULT_PRICING_PAGES, parsePricingConfig } from "@/lib/pricing-config";
 
@@ -59,8 +59,10 @@ export default function ServiceDurationsPage() {
           )
         );
         allTargets.push({ key: `service:${STANDALONE_HEADLIGHT_SERVICE_ID}`, label: "Headlight Restoration", name: "Headlight Restoration", group: "Standalone" });
+        const undercarriage = undercarriageService(config);
+        if (undercarriage) allTargets.push({ key: `service:${undercarriage.id}`, label: undercarriage.title, name: undercarriage.title, group: "Standalone" });
         if (Array.isArray(services)) {
-          allTargets.push(...services.map(service => ({
+          allTargets.push(...services.filter(service => !isUndercarriageServiceName(service.title)).map(service => ({
             key: `service:${service.id}`, label: `${service.title}${service.active ? "" : " (inactive)"}`,
             name: service.title, group: "Other Services",
           })));

@@ -9,6 +9,7 @@ export type BookingAddOn = {
 
 export type BookingPricingConfig = {
   interiorSpecialtyRevision?: number;
+  undercarriageRevision?: number;
   headlightStandalonePrice: number;
   headlightStandaloneDuration: number;
   serviceDurations: Record<string, number>;
@@ -33,10 +34,25 @@ export type DiscountCode = {
 };
 
 export const STANDALONE_HEADLIGHT_SERVICE_ID = "__headlight_restoration__";
+export const STANDALONE_UNDERCARRIAGE_SERVICE_ID = "__undercarriage_cleaning__";
+export const UNDERCARRIAGE_ADD_ON_ID = "underbody";
+export const UNDERCARRIAGE_NAME = "Undercarriage Deep Cleaning";
+export const UNDERCARRIAGE_DESCRIPTION = "Pre-rinse, professional cleaning solution and a thorough rinse of accessible underbody surfaces to remove road salt, dirt and grime. Same price for all vehicle sizes; no undercoating.";
+const UNDERCARRIAGE_DEFAULT: BookingAddOn = { id: UNDERCARRIAGE_ADD_ON_ID, name: UNDERCARRIAGE_NAME, price: 40, durationMinutes: 15, active: true };
+
+export function undercarriageService(pricing: BookingPricingConfig) {
+  const item = pricing.addOns.find(addOn => addOn.id === UNDERCARRIAGE_ADD_ON_ID && addOn.active && addOn.price > 0);
+  return item ? { id: STANDALONE_UNDERCARRIAGE_SERVICE_ID, title: UNDERCARRIAGE_NAME, price: item.price, pricingType: "fixed" as const } : null;
+}
+
+export function isUndercarriageServiceName(name: string | undefined | null) {
+  return /^(underbody cleaning|undercarriage cleaning|undercarriage deep cleaning)$/i.test(String(name || "").trim());
+}
 export const DISCOUNT_CODES_KEY = "discountCodesConfig";
 
 export const DEFAULT_BOOKING_PRICING: BookingPricingConfig = {
   interiorSpecialtyRevision: 1,
+  undercarriageRevision: 1,
   headlightStandalonePrice: 99,
   headlightStandaloneDuration: 90,
   serviceDurations: {},
@@ -62,7 +78,7 @@ export const DEFAULT_BOOKING_PRICING: BookingPricingConfig = {
     { id: "wheel-coating", name: "Wheel Coating", price: 89, active: true },
     { id: "trim-protection", name: "Exterior Trim Protection", price: 45, active: true },
     { id: "bug-tar", name: "Bug & Tar Removal", price: 35, active: true },
-    { id: "underbody", name: "Underbody Cleaning", price: 30, active: true },
+    { ...UNDERCARRIAGE_DEFAULT },
     { id: "headlight-restoration", name: "Headlight Restoration", price: 80, active: true },
   ],
 };
@@ -113,6 +129,13 @@ export function parseBookingPricingConfig(value: string | null | undefined): Boo
     for (const item of defaults) {
       if (!addOns.some((existing) => existing.id === item.id)) addOns.push({ ...item });
     }
+    // Upgrade the existing underbody add-on once, including owner-saved menus.
+    // Later owner pricing edits are respected after the revision is saved.
+    if (parsed.undercarriageRevision !== 1) {
+      const index = addOns.findIndex(item => item.id === UNDERCARRIAGE_ADD_ON_ID);
+      if (index < 0) addOns.push({ ...UNDERCARRIAGE_DEFAULT });
+      else addOns[index] = { ...UNDERCARRIAGE_DEFAULT, durationMinutes: addOns[index].durationMinutes ?? UNDERCARRIAGE_DEFAULT.durationMinutes };
+    }
     // Severe restorations are assessed and quoted individually, not fixed-price booked.
     const severe = addOns.find((item) => item.id === "odor-severe");
     if (severe) severe.quoteRequired = true;
@@ -123,6 +146,7 @@ export function parseBookingPricingConfig(value: string | null | undefined): Boo
     );
     return {
       interiorSpecialtyRevision: 1,
+      undercarriageRevision: 1,
       headlightStandalonePrice: safeNumber(parsed.headlightStandalonePrice, DEFAULT_BOOKING_PRICING.headlightStandalonePrice),
       headlightStandaloneDuration: Number.isFinite(Number(parsed.headlightStandaloneDuration)) && Number(parsed.headlightStandaloneDuration) >= 15
         ? Math.min(960, Math.ceil(Number(parsed.headlightStandaloneDuration) / 15) * 15)
