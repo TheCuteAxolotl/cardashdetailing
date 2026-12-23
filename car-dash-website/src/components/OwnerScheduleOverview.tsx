@@ -90,7 +90,9 @@ export default function OwnerScheduleOverview({
   setSelected(dateText(next));
  };
  const monthStart = weekStart(new Date(anchor.getFullYear(),anchor.getMonth(),1,12));
- const monthDays = Array.from({length:42},(_,i)=>plusDays(monthStart,i));
+ const monthFirst = new Date(anchor.getFullYear(),anchor.getMonth(),1,12);
+ const daysInMonth = new Date(anchor.getFullYear(),anchor.getMonth()+1,0).getDate();
+ const monthDays = Array.from({length:Math.ceil((monthFirst.getDay()+daysInMonth)/7)*7},(_,i)=>plusDays(monthStart,i));
  const firstWeek = weekStart(anchor);
  const weekDays = Array.from({length:7},(_,i)=>plusDays(firstWeek,i));
  const selectedEvents=indexed.get(selected)||[];
@@ -145,8 +147,8 @@ export default function OwnerScheduleOverview({
    {!loading && (view==="month"||view==="week"||view==="day") && <div className="p-3 sm:p-4"><ServiceRevenueSummary bookings={periodBookings} period={title}/></div>}
 
    {view==="month"&&<div className="overflow-x-auto">
-     <div className="min-w-[630px]">
-       <div className="grid grid-cols-7 border-b border-white/10 bg-[#22211f]">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><div key={d} className="px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-[#ada397]">{d}</div>)}</div>
+     <div className="min-w-0">
+       <div className="grid grid-cols-7 border-b border-white/10 bg-[#22211f]">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><div key={d} className="px-1 py-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#ada397]">{d}</div>)}</div>
        <div className="grid grid-cols-7">
          {monthDays.map(d=>{
            const id=dateText(d),onMonth=d.getMonth()===anchor.getMonth(),current=id===today;
@@ -154,11 +156,10 @@ export default function OwnerScheduleOverview({
            const selectedDay=id===selected;
            const totals=bookedTotals(rows.flatMap(e=>e.booking?[e.booking]:[]));
            return <div key={id} onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) selectDate(id); }}
-             className={"min-h-[99px] min-w-0 border-b border-r border-white/[.09] px-1.5 py-1.5 text-left align-top transition sm:min-h-[124px] sm:px-2 sm:py-2 "+(selectedDay?"bg-[#d6b779]/10 ring-1 ring-inset ring-[#d6b779]/35":"hover:bg-white/[.035]")+" "+(!onMonth?"opacity-40":"")}>
-             <button type="button" onClick={()=>selectDate(id)} aria-pressed={selectedDay} aria-label={dayName(d)+", "+rows.length+" items"} className={"mb-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold "+(current?"bg-[#d6b779] text-[#181715]":selectedDay?"text-[#f1d59e]":"text-[#c5bdb2]")}>{d.getDate()}</button>
-             {totals.count>0&&<p className="mb-1 text-xs font-bold tabular-nums text-[#e5c995]">{calendarMoney(totals.total)}{totals.unpriced?" *":""}</p>}
-             <span className="block space-y-1">{rows.slice(0,3).map(e=>eventBadge(e,true))}</span>
-             {rows.length>3&&<button type="button" onClick={()=>{selectDate(id);setView("day");}} className="mt-1 block text-[10px] font-semibold text-[#d6b779]">+{rows.length-3} more</button>}
+             className={"min-h-[58px] min-w-0 border-b border-r border-white/[.09] px-1 py-0.5 text-left align-top transition sm:min-h-[68px] sm:px-2 sm:py-1 "+(selectedDay?"bg-[#d6b779]/10 ring-1 ring-inset ring-[#d6b779]/35":"hover:bg-white/[.035]")+" "+(!onMonth?"opacity-40":"")}>
+             <button type="button" onClick={()=>selectDate(id)} aria-pressed={selectedDay} aria-label={dayName(d)+", "+rows.length+" items"} className={"mb-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold "+(current?"bg-[#d6b779] text-[#181715]":selectedDay?"text-[#f1d59e]":"text-[#c5bdb2]")}>{d.getDate()}</button>
+             <div className="flex min-h-[12px] items-center gap-0.5" aria-label={rows.length+" events"}>{rows.slice(0,3).map(e=><span key={e.id} title={e.detail+(e.booking?" · "+bookingPriceLabel(e.booking):"")} className="h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2" style={{backgroundColor:e.color}}/>)}{rows.length>3&&<span className="text-[9px] text-white/60">+{rows.length-3}</span>}</div>
+             {totals.count>0&&<p className="mt-0.5 truncate text-[10px] font-bold leading-tight tabular-nums text-[#e5c995] sm:text-xs">{calendarMoney(totals.total)}{totals.unpriced?" *":""}</p>}
            </div>;
          })}
        </div>

@@ -209,11 +209,12 @@ export default function OwnerSchedulePage() {
     [weekStart],
   );
   const monthGridStart = useMemo(() => startOfMonthGrid(cursor), [cursor]);
-  const monthDays = useMemo(
-    () =>
-      Array.from({ length: 42 }, (_, index) => addDays(monthGridStart, index)),
-    [monthGridStart],
-  );
+  const monthDays = useMemo(() => {
+    const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1, 12);
+    const offset = (monthStart.getDay() + 6) % 7;
+    const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+    return Array.from({ length: Math.ceil((offset + daysInMonth) / 7) * 7 }, (_, index) => addDays(monthGridStart, index));
+  }, [cursor, monthGridStart]);
 
   const currentRangeDates = useMemo(() => {
     if (view === "day") return new Set([isoDate(cursor)]);
@@ -418,17 +419,17 @@ export default function OwnerSchedulePage() {
   }
 
   return (
-    <div className="min-h-screen min-w-0 bg-[#101010] px-2 py-3 text-[#f4efe5] sm:px-6 sm:py-7 xl:px-8">
+    <div className="min-h-screen min-w-0 bg-[#101010] px-2 py-2 text-[#f4efe5] sm:px-5 sm:py-4 xl:px-8">
       <div className="mx-auto max-w-[1600px]">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3 sm:gap-5 sm:pb-5">
+        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-2 sm:gap-4 sm:pb-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-[#d6b779]">
+            <p className="hidden text-[11px] font-semibold uppercase tracking-[.22em] text-[#d6b779] sm:block">
               Car Dash / Business calendar
             </p>
-            <h1 className="mt-1 font-serif text-2xl tracking-tight text-[#f4efe5] sm:mt-2 sm:text-4xl">
+            <h1 className="font-serif text-xl tracking-tight text-[#f4efe5] sm:mt-1 sm:text-3xl">
               Team calendar.
             </h1>
-            <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#b9b5ad] sm:block">
+            <p className="mt-1 hidden max-w-2xl text-xs leading-5 text-[#b9b5ad] lg:block">
               See who is detailing each car, when the work is scheduled, and
               where your day has gaps.
             </p>
@@ -466,46 +467,18 @@ export default function OwnerSchedulePage() {
           </p>
         )}
 
-        <div className="mt-5"><ServiceRevenueSummary bookings={periodStats.periodBookings} period={view === "month" ? cursor.toLocaleDateString("en-US",{month:"long",year:"numeric"}) : view === "week" ? "Selected week" : "Selected day"} /></div>
+        <div className="mt-2 sm:mt-3"><ServiceRevenueSummary bookings={periodStats.periodBookings} period={view === "month" ? cursor.toLocaleDateString("en-US",{month:"long",year:"numeric"}) : view === "week" ? "Selected week" : "Selected day"} /></div>
         {view !== "day" && (
-          <section
-            className="mt-3 grid grid-cols-3 gap-2 sm:gap-3"
-            aria-label="Calendar summary"
-          >
-            {[
-              [
-                "Bookings",
-                String(periodStats.bookings),
-                view === "month" ? "This month" : "This week",
-              ],
-              ["To-dos", String(periodStats.todos), "Still open"],
-              [
-                "Plans",
-                String(periodStats.plans),
-                view === "month" ? "This month" : "This week",
-              ],
-            ].map(([label, value, caption]) => (
-              <div
-                key={label}
-                className="rounded-xl border border-white/10 bg-[#1c1c1c] px-4 py-4 sm:px-5"
-              >
-                <p className="text-[11px] font-medium text-[#b9b5ad]">
-                  {label}
-                </p>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-[#f4efe5] sm:text-3xl">
-                  {value}
-                </p>
-                <p className="mt-1 text-[11px] text-[#928d84]">{caption}</p>
-              </div>
-            ))}
-          </section>
+          <div aria-label="Planner summary" className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-white/60 sm:text-xs">
+            <span>{periodStats.bookings} appointments</span><span>{periodStats.todos} open to-dos</span><span>{periodStats.plans} plans</span>
+          </div>
         )}
 
         <section
-          className="mt-3 min-w-0 overflow-visible rounded-[16px] border border-white/15 bg-[#1c1c1c] shadow-[0_22px_70px_rgba(0,0,0,.24)] sm:mt-5 sm:rounded-[20px]"
+          className="mt-2 min-w-0 overflow-visible rounded-xl border border-white/15 bg-[#1c1c1c] sm:mt-3"
           aria-label="Business calendar"
         >
-          <div className="flex flex-col gap-2 border-b border-white/10 bg-[#202020] px-2.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-5">
+          <div className="flex flex-col gap-2 border-b border-white/10 bg-[#202020] px-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -633,7 +606,7 @@ export default function OwnerSchedulePage() {
           )}
         </section>
 
-        <div className="mt-4 space-y-2 px-1">
+        <div className="mt-2 space-y-1 px-1">
           <ServiceColorLegend />
           <p className="text-[11px] text-[#a9a49b]">Daily totals exclude pending and cancelled bookings. *Some confirmed jobs have no price yet. Tap any date for its bookings and private tasks.</p>
         </div>

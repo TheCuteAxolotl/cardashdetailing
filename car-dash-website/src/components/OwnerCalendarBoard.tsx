@@ -98,7 +98,7 @@ export default function OwnerCalendarBoard({
         <div className="min-w-0">
           <div className="grid grid-cols-7 border-b border-white/10 bg-[#202020]">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => (
-              <div key={day} className={"py-2 text-center text-[9px] font-semibold uppercase tracking-[.04em] sm:py-3.5 sm:text-[11px] sm:tracking-[.13em] " + (i >= 5 ? "text-[#99958d]" : "text-[#d2cbc0]")}>
+              <div key={day} className={"py-1.5 text-center text-[10px] font-semibold uppercase tracking-[.04em] sm:py-2 sm:text-[11px] sm:tracking-[.13em] " + (i >= 5 ? "text-[#99958d]" : "text-[#d2cbc0]")}>
                 {day}
               </div>
             ))}
@@ -118,21 +118,21 @@ export default function OwnerCalendarBoard({
                   key={date}
                   onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) onSelectDay(date); }}
                   className={[
-                    "group relative min-w-0 overflow-hidden border-r border-b border-white/[.08] px-0.5 py-1.5 transition-colors sm:p-3",
-                    view === "month" ? "min-h-[88px] sm:min-h-[156px] lg:min-h-[168px]" : "min-h-[98px] sm:min-h-[320px]",
+                    "group relative min-w-0 overflow-hidden border-r border-b border-white/[.08] transition-colors",
+                    view === "month" ? "min-h-[58px] px-0.5 py-0.5 sm:min-h-[68px] sm:px-2 sm:py-1" : "min-h-[76px] px-0.5 py-1 sm:min-h-[260px] sm:p-2",
                     withinMonth || view === "week" ? "bg-[#1c1c1c]" : "bg-[#171717]",
                     selected ? "ring-1 ring-inset ring-[#d6b779]/65" : "hover:bg-[#252525]",
                     idx % 7 === 6 ? "border-r-0" : "",
                   ].join(" ")}
                 >
-                  <div className="mb-1 flex items-center justify-center gap-0 sm:mb-2 sm:justify-between sm:gap-1">
+                  <div className={"flex items-center justify-center gap-0 sm:justify-between sm:gap-1 "+(view==="month"?"mb-0.5":"mb-1 sm:mb-2")}>
                     <button
                       type="button"
                       onClick={() => onSelectDay(date)}
                       aria-label={"Show events on " + day.toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"})}
                       aria-pressed={selected}
                       className={[
-                        "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold transition sm:h-8 sm:w-8 sm:text-xs",
+                        "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold transition sm:h-7 sm:w-7 sm:text-xs",
                         current ? "bg-[#d6b779] text-[#101010]" :
                         selected ? "bg-[#3c3528] text-[#f4dfad]" :
                         withinMonth || view === "week" ? "text-[#ede6dc] hover:bg-white/10" : "text-[#77736c]",
@@ -148,16 +148,16 @@ export default function OwnerCalendarBoard({
                       className="hidden h-7 w-7 place-items-center rounded-lg text-base leading-none text-[#999289] transition hover:bg-[#38332a] hover:text-[#e5c995] sm:grid xl:opacity-0 xl:group-hover:opacity-100 focus:opacity-100"
                     >+</button>
                   </div>
-                  <div className="flex min-h-[19px] items-start justify-center gap-0.5 px-0.5 sm:hidden" aria-label={items.length + " events"}>
+                  <div className={"flex min-h-[11px] items-center justify-center gap-0.5 px-0.5 "+(view==="month"?"sm:justify-start sm:gap-1":"sm:hidden")} aria-label={items.length + " events"}>
                     {items.slice(0, 3).map(item => (
-                      <span key={item.kind + item.id} className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+                      <span key={item.kind + item.id} className="h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2"
                         title={item.kind === "booking" ? `${item.booking.serviceName} · ${bookingPriceLabel(item.booking)} · ${item.booking.status || "Booking"}` : item.task.title}
                         style={{ backgroundColor: item.kind === "booking" ? serviceColor(item.booking, bookingColors) : (item.task.color || accentColor) }} />
                     ))}
                     {items.length > 3 && <span className="text-[8px] text-white/65">+{items.length - 3}</span>}
                   </div>
-                  {totals.count > 0 && <p title={`${calendarMoney(totals.total)} booked${totals.unpriced ? ` · ${totals.unpriced} price TBD` : ""}`} className="mb-1 truncate text-center text-[10px] font-semibold tabular-nums text-[#e5c995] sm:text-left sm:text-xs">{calendarMoney(totals.total)}{totals.unpriced ? "*" : ""}</p>}
-                  <div className="hidden space-y-1.5 sm:block">
+                  {totals.count > 0 && <p title={`${calendarMoney(totals.total)} booked${totals.unpriced ? ` · ${totals.unpriced} price TBD` : ""}`} className="mt-0.5 truncate text-center text-[10px] leading-tight font-semibold tabular-nums text-[#e5c995] sm:text-left sm:text-xs">{calendarMoney(totals.total)}{totals.unpriced ? "*" : ""}</p>}
+                  {view === "week" && <div className="hidden space-y-1 sm:block">
                     {visible.map(item => item.kind === "booking" ? (
                       <button
                         type="button"
@@ -193,7 +193,7 @@ export default function OwnerCalendarBoard({
                         + Add activity
                       </button>
                     ) : null}
-                  </div>
+                  </div>}
                 </div>
               );
             })}
@@ -201,11 +201,10 @@ export default function OwnerCalendarBoard({
         </div>
       </div>
 
-      <section className="border-t border-white/10 bg-[#1b1b1b] px-3 py-3 sm:px-6 sm:py-5" aria-label="Selected day schedule">
+      <section className="border-t border-white/10 bg-[#1b1b1b] px-2.5 py-2 sm:px-4 sm:py-3" aria-label="Selected day schedule">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#d6b779]">Day details</p>
-            <h4 className="mt-1.5 text-lg font-semibold text-[#f4efe5]">
+            <h4 className="text-sm font-semibold text-[#f4efe5] sm:text-base">
               {chosenDate ? chosenDate.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}) : "Choose a date"}
             </h4>
             <p className="mt-1 text-xs tabular-nums text-[#e5c995]">{chosenTotals.count} booked · {calendarMoney(chosenTotals.total)}{chosenTotals.unpriced ? ` · ${chosenTotals.unpriced} price TBD` : ""}</p>
@@ -215,23 +214,22 @@ export default function OwnerCalendarBoard({
           </button>
         </div>
         {chosenItems.length ? (
-          <div className="mt-3 grid gap-2 sm:mt-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">
             {chosenItems.map(item => item.kind === "booking" ? (
-              <div key={"day-booking-" + item.id} className={"min-w-0 rounded-xl border p-3 sm:p-3.5 " + bookingColor(item.booking.status)} style={customColor(serviceColor(item.booking, bookingColors))}>
+              <div key={"day-booking-" + item.id} className={"min-w-0 rounded-lg border p-2.5 " + bookingColor(item.booking.status)} style={customColor(serviceColor(item.booking, bookingColors))}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
                   <span>{prettyTime(item.booking.preferredTime)}</span>
                   <span className="capitalize opacity-75">{item.booking.status || "Booking"}</span>
                 </div>
-                <p className="mt-2 truncate text-sm font-bold">{item.booking.customerName || "Customer"}</p>
+                <div className="mt-1 flex items-center justify-between gap-2"><p className="min-w-0 truncate text-sm font-bold">{item.booking.customerName || "Customer"}</p><p className="shrink-0 text-sm font-semibold tabular-nums">{bookingPriceLabel(item.booking)}</p></div>
                 <p className="mt-1 line-clamp-2 text-xs opacity-80">{item.booking.serviceName || "Detailing"}{item.booking.vehicleMake ? " · " + [item.booking.vehicleYear, item.booking.vehicleMake, item.booking.vehicleModel].filter(Boolean).join(" ") : ""}</p>
                 {bookingServiceAddress(item.booking.notes)
-                  ? <p className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  ? <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
                       <span className="min-w-0 flex-1 break-words">Service address: {bookingServiceAddress(item.booking.notes)}</span>
                       <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(bookingServiceAddress(item.booking.notes))} target="_blank" rel="noopener noreferrer" className="shrink-0 underline">Maps</a>
                     </p>
-                  : <p className="mt-3 text-xs font-bold text-amber-200">Service address missing</p>}
-                <p className="mt-2 text-sm font-semibold tabular-nums">{bookingPriceLabel(item.booking)}</p>
-                <button type="button" onClick={() => onEditBooking(item.booking)} className="mt-3 w-full rounded-lg border border-current/30 px-3 py-2 text-xs font-bold hover:brightness-125">Edit booking / address</button>{item.booking.fieldWork && <a className="mt-2 block text-xs underline" href={"/owner/jobs?job="+encodeURIComponent(item.booking.id)}>Open {item.booking.fieldWork.team || item.booking.fieldWork.lead} service record</a>}
+                  : <p className="mt-1.5 text-xs font-bold text-amber-200">Service address missing</p>}
+                <button type="button" onClick={() => onEditBooking(item.booking)} className="mt-1.5 w-full rounded-lg border border-current/30 px-2 py-1.5 text-xs font-bold hover:brightness-125">Edit booking / address</button>{item.booking.fieldWork && <a className="mt-2 block text-xs underline" href={"/owner/jobs?job="+encodeURIComponent(item.booking.id)}>Open {item.booking.fieldWork.team || item.booking.fieldWork.lead} service record</a>}
               </div>
             ) : (
               <div key={"day-task-" + item.id} className={"min-w-0 rounded-xl border p-3 sm:p-3.5 " + taskColor(item.task)} style={customColor(item.task.color)}>
@@ -252,7 +250,7 @@ export default function OwnerCalendarBoard({
               </div>
             ))}
           </div>
-        ) : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-5 text-sm text-[#aaa49a]">Nothing scheduled for this day yet.</p>}
+        ) : <p className="mt-2 rounded-lg border border-dashed border-white/10 p-2.5 text-xs text-[#aaa49a]">Nothing scheduled for this day yet.</p>}
       </section>
     </>
   );
