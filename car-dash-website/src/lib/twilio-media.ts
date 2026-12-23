@@ -1,11 +1,11 @@
 // Media URLs and credentials stay on the server. Never accept an arbitrary fetch URL.
-function mediaRequest(messageSid: string, suffix: string) {
+function mediaRequest(messageSid: string, suffix: string, range?: string) {
   const account = process.env.TWILIO_ACCOUNT_SID?.trim();
   const token = process.env.TWILIO_AUTH_TOKEN?.trim();
   if (!account || !token) throw new Error("SMS credentials unavailable");
   if (!/^(SM|MM)[a-f0-9]{32}$/i.test(messageSid)) throw new Error("Invalid message");
   return fetch(`https://api.twilio.com/2010-04-01/Accounts/${account}/Messages/${messageSid}/Media${suffix}`, {
-    headers: { Authorization: `Basic ${Buffer.from(`${account}:${token}`).toString("base64")}` },
+    headers: { Authorization: `Basic ${Buffer.from(`${account}:${token}`).toString("base64")}`, ...(range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : {}) },
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
     // Fetch strips Authorization on a cross-origin redirect to Twilio's signed CDN.
@@ -22,10 +22,10 @@ export async function listSmsMedia(messageSid: string): Promise<{ sid: string; c
     .map((item: { sid: string; content_type: string }) => ({ sid: item.sid, contentType: item.content_type || "application/octet-stream" }));
 }
 
-export async function fetchSmsMedia(messageSid: string, mediaSid: string) {
+export async function fetchSmsMedia(messageSid: string, mediaSid: string, range?: string) {
   if (!/^ME[a-f0-9]{32}$/i.test(mediaSid)) throw new Error("Invalid attachment");
   // The message-scoped Twilio resource also enforces attachment ownership.
-  const response = await mediaRequest(messageSid, `/${mediaSid}`);
+  const response = await mediaRequest(messageSid, `/${mediaSid}`, range);
   if (!response.ok) throw new Error("Media unavailable");
   return response;
 }

@@ -1,5 +1,6 @@
 "use client";
 import SendPhotos from "@/components/SendPhotos";
+import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -436,7 +437,7 @@ export default function SupportWidget() {
                               : "ml-auto bg-white/8 text-white/80"
                           }`}
                         >
-                          <p><span className="whitespace-pre-wrap">{item.body}</span>{item.attachmentsJson&&<div className="mt-2 flex flex-wrap gap-2">{(JSON.parse(item.attachmentsJson) as string[]).map((src,index)=><img key={index} src={src} alt="Message photo" className="max-h-56 max-w-full rounded-lg"/>)}</div>}</p>
+                          <div><span className="whitespace-pre-wrap">{item.body}</span>{item.attachmentsJson&&<MessagePhotoGallery photos={JSON.parse(item.attachmentsJson) as string[]} thumbnailClassName="max-h-56 max-w-full rounded-lg object-contain" />}</div>
                           <p className="mt-1 text-[10px] opacity-45">
                             {item.sender === "team" ? "Car Dash" : "You"}
                           </p>

@@ -103,7 +103,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
     {notice && <p role="status" className="mb-3 text-sm">{notice}</p>}
     {kind === "quote" && status === "closed" ? <p className="text-sm text-white/60">Reopen this conversation from Manage quote to reply.</p> : <>
       <form onSubmit={send} className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm"><span className="sr-only">Message</span><textarea className={`${field} resize-none`} rows={2} maxLength={3000} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Type a message. Enter adds a new line." /></label><button disabled={busy || !draft.trim()} className={`${button} bg-[#d6b779] text-black`}>{busy ? "Sending…" : "Send"}</button></form>
-      <details className="mt-2 text-sm"><summary className="cursor-pointer">Attach photos</summary><SendPhotos endpoint={sendUrl} payload={kind === "sms" ? { phone: id } : undefined} onSent={() => { followLatest.current = true; refresh(); }} /></details>
+      <details className="mt-2 text-sm"><summary className="cursor-pointer">Attach photos or video</summary><SendPhotos endpoint={sendUrl} payload={kind === "sms" ? { phone: id } : undefined} onSent={() => { followLatest.current = true; refresh(); }} /></details>
     </>}
     </footer>
   </section>;

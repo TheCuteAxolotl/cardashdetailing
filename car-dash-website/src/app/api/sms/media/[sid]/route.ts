@@ -27,11 +27,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ sid
       return NextResponse.json({ media: media.map(item => ({ ...item, url: `/api/sms/media/${sid}?media=${item.sid}` })) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (!/^ME[a-f0-9]{32}$/i.test(mediaSid)) return NextResponse.json({ error: "Invalid attachment" }, { status: 400 });
-    const upstream = await fetchSmsMedia(sid, mediaSid);
+    const upstream = await fetchSmsMedia(sid, mediaSid, request.headers.get("range") || undefined);
     const type = (upstream.headers.get("content-type") || "application/octet-stream").split(";")[0].toLowerCase();
-    const inline = /^(image\/(jpeg|png|gif|webp|avif)|video\/mp4|audio\/(mpeg|mp4|ogg|wav))$/.test(type);
-    return new Response(upstream.body, { headers: {
+    const inline = /^(image\/(jpeg|png|gif|webp|avif)|video\/(mp4|webm|quicktime|3gpp|3gpp2)|audio\/(mpeg|mp4|ogg|wav))$/.test(type);
+    return new Response(upstream.body, { status: upstream.status, headers: {
       "Content-Type": type,
+      ...(upstream.headers.get("content-range") ? { "Content-Range": upstream.headers.get("content-range")! } : {}),
+      ...(upstream.headers.get("content-length") ? { "Content-Length": upstream.headers.get("content-length")! } : {}),
+      ...(upstream.headers.get("accept-ranges") ? { "Accept-Ranges": upstream.headers.get("accept-ranges")! } : {}),
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="attachment-${mediaSid}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

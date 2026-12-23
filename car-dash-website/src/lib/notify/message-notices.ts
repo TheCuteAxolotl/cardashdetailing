@@ -1,3 +1,5 @@
+import { videoLinks, smallMmsVideoUrls } from "@/lib/chat-video";
+import { isChatVideo } from "@/lib/video-attachment";
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -82,10 +84,14 @@ export type TeamMessageResult = NotifyResult & { summary: string };
  */
 export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamMessageResult | null> {
   await Promise.all([ensureNotifySchema(), ensureBookingChatSchema()]);
-  const text = input.body.trim() && input.body !== "Photo attachment" ? input.body.trim() : "";
-  const photoCount = input.photos?.length || 0;
+  const text = input.body.trim() && !["Photo attachment", "Video attachment", "Media attachments"].includes(input.body) ? input.body.trim() : "";
+  const attachments = input.photos || [];
+  const photos = attachments.filter(item => !isChatVideo(item));
+  const videos = videoLinks(attachments);
+  const photoCount = photos.length;
+  const videoCount = videos.length;
   const sender = senderLabel(input.senderName);
-  const shown = text || `${photoCount} photo${photoCount === 1 ? "" : "s"}`;
+  const shown = text || [photoCount ? `${photoCount} photo${photoCount === 1 ? "" : "s"}` : "", videoCount ? `${videoCount} video${videoCount === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") || "a message";
 
   let customerName = "", phone: string | null = null, email: string | null = null, vehicle = "", topic = "", link = "";
   let legacy: { consent: boolean; at: Date | string | null } | null = null;
@@ -136,7 +142,7 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
   // Consent is read once here and passed on, so photos are only prepared for MMS
   // when a text will actually be sent.
   consent ||= await smsConsentStatus(phone, legacy);
-  const smsBody = `Car Dash Detailing — ${sender}: ${text || `sent you ${shown}.`}`.slice(0, SMS_LIMIT - 80) + `\nView or reply: ${link}`;
+  const smsBody = `Car Dash Detailing — ${sender}: ${text || `sent you ${shown}.`}`.slice(0, SMS_LIMIT - 80) + `\nView or reply: ${link}` + (videos.length ? "\nView video: " + videos.join("\n") : "");
   const greeting = firstName(customerName);
   const result = await notifyCustomer({
     type: "team_message",
@@ -151,7 +157,7 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
     alertOnFailure: true,
     skipChatHistory: true,
     channels: input.channels,
-    sms: { body: smsBody, includeOptOutLine: false, mediaUrls: photoCount && consent.eligible && (!input.channels || input.channels.includes("sms")) ? await mmsPhotoUrls(input.photos || []).catch(() => []) : undefined },
+    sms: { body: smsBody, includeOptOutLine: false, mediaUrls: attachments.length && consent.eligible && (!input.channels || input.channels.includes("sms")) ? [...await mmsPhotoUrls(photos).catch(() => []), ...await smallMmsVideoUrls(attachments).catch(() => [])] : undefined },
     email_: {
       subject: `New message from ${sender}`,
       content: {
@@ -165,6 +171,7 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
           { label: "Vehicle", value: vehicle },
           { label: input.kind === "quote" ? "Quote" : input.kind === "support" ? "Topic" : "Service", value: topic },
           ...(photoCount && text ? [{ label: "Photos", value: `${photoCount} attached — view them in the conversation` }] : []),
+          ...(videoCount ? [{ label: "Videos", value: `${videoCount} attached — view in the conversation` }] : []),
         ],
         button: { label: "View & reply", url: link },
         note: input.kind === "support"

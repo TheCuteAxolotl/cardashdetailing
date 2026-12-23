@@ -1,4 +1,8 @@
-import {messagePhotos,mmsPhotoUrls} from "@/lib/message-photos";
+import { handleVideoAction, messageMedia } from "@/lib/chat-video";
+import { attachmentDescription } from "@/lib/video-attachment";
+import { videoLinks, smallMmsVideoUrls } from "@/lib/chat-video";
+import { isChatVideo } from "@/lib/video-attachment";
+import {mmsPhotoUrls} from "@/lib/message-photos";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
@@ -27,11 +31,12 @@ export async function POST(request: NextRequest) {
     const phone = normalizePhoneNumber(String(payload.phone || ""));
     const message = String(payload.message || "").trim().slice(0, 3000);
 
-    const attachments=messagePhotos(payload.attachments);
     if (!phone) {
       return NextResponse.json({ error: "A valid phone number is required." }, { status: 400 });
     }
-    if (!message && !attachments.length) {
+    const videoAction = await handleVideoAction(payload, "sms:" + phone);
+    if (videoAction) return videoAction;
+    if (!message && !(Array.isArray(payload.attachments) && payload.attachments.length)) {
       return NextResponse.json({ error: "Message required." }, { status: 400 });
     }
 
@@ -70,11 +75,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    let attachments: string[];
+    try { attachments = await messageMedia(payload.attachments, "sms:" + phone); }
+    catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid attachment." }, { status: 400 }); }
+    const links = videoLinks(attachments);
     const sms = await sendTransactionalSms({
       to: phone,
-      body: `Car Dash Detailing: ${message}`,
+      body: `Car Dash Detailing: ${message || attachmentDescription(attachments)}` + (links.length ? "\nView video: " + links.join("\n") : ""),
       includeOptOutLine: recordedPermission,
-      mediaUrls: await mmsPhotoUrls(attachments),
+      mediaUrls: [...await mmsPhotoUrls(attachments.filter(item => !isChatVideo(item))), ...await smallMmsVideoUrls(attachments)],
     });
 
     if (!sms.sent || !sms.sid) {
@@ -86,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     const linked=await prisma.quoteThread.findFirst({where:{guestPhone:phone,status:{not:"closed"}},orderBy:{updatedAt:"desc"}});
     if(linked){
-      const stored=await prisma.quoteMessage.create({data:{threadId:linked.id,sender:"team",body:message||"Photo attachment",attachmentsJson:attachments.length?JSON.stringify(attachments):null,externalSid:sms.sid}});
+      const stored=await prisma.quoteMessage.create({data:{threadId:linked.id,sender:"team",body:message||attachmentDescription(attachments),attachmentsJson:attachments.length?JSON.stringify(attachments):null,externalSid:sms.sid}});
       await prisma.quoteThread.update({where:{id:linked.id},data:{updatedAt:new Date()}});
       // Already texted; also email the quote customer so the reply reaches them either way.
       const notice = await notifyTeamMessage({ kind: "quote", conversationId: linked.id, messageId: stored.id, body: stored.body, photos: attachments, senderName: auth?.name, actorId: auth?.id, channels: ["email"] }).catch((error) => { console.error("Quote email after SMS reply failed:", error); return null; });
@@ -96,7 +105,7 @@ export async function POST(request: NextRequest) {
       data: {
         fromPhone: latestInbound?.toPhone || "Car Dash Detailing",
         toPhone: phone,
-        body: message||"Photo attachment",
+        body: message||attachmentDescription(attachments),
         attachmentsJson:attachments.length?JSON.stringify(attachments):null,
         direction: "outbound",
         externalSid: sms.sid,

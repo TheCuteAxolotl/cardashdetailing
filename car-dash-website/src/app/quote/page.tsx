@@ -2,6 +2,7 @@
 import SmsConsentField, { SMS_DISCLOSURE_VERSION } from "@/components/SmsConsentField";
 import SmsAttachments from "@/components/SmsAttachments";
 import MessagePhotoGallery from "@/components/MessagePhotoGallery";
+import SendPhotos from "@/components/SendPhotos";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageMediaBand from "@/components/PageMediaBand";
@@ -215,7 +216,7 @@ export default function QuotePage() {
     const response = await fetch(`/api/quotes/${active.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: reply, attachments: photos }),
+      body: JSON.stringify({ message: reply }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -348,7 +349,8 @@ export default function QuotePage() {
                   {active.status === "closed" && <div className="mt-4 rounded-2xl border border-white/10 bg-white/[.035] p-4 text-sm text-white/55">This conversation has been closed by Car Dash. You can still read the history, but new messages are disabled.</div>}
                 </div>
                 <div className="flex-1 space-y-3 overflow-y-auto py-5">{active.messages.map((message) => { if (message.sender === "system") return null; return <div key={message.id} className={`max-w-[82%] rounded-2xl px-4 py-3 ${message.sender === "customer" ? "ml-auto bg-white/10" : "bg-[#6EAEC6] text-[#0B1822]"}`}><p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p><SmsAttachments sid={message.externalSid} body={message.body}/>{message.attachmentsJson && <MessagePhotoGallery photos={JSON.parse(message.attachmentsJson) as string[]} className="mt-3 grid grid-cols-2 gap-2" thumbnailClassName="max-h-48 w-full rounded-xl object-cover" altPrefix="Customer quote photo" />}</div>; })}<div ref={end} /></div>
-                {readOnly ? <div className="border-t border-white/10 pt-4 text-sm text-white/38">{active.status === "booked" ? "This quote has been booked. Manage the appointment from your dashboard." : "This chat is closed and read-only."}</div> : <form onSubmit={send} className="border-t border-white/10 pt-4"><div className="flex gap-2"><textarea rows={3} aria-label="Message" className={input} value={reply} onChange={(e)=>setReply(e.target.value)} placeholder="Message Car Dash…" /><button className="rounded-full bg-[#6EAEC6] px-5 font-semibold text-[#0B1822]">Send</button></div><label className="mt-3 inline-block cursor-pointer text-xs text-white/45">Attach up to 3 photos<input type="file" accept="image/*" multiple onChange={files} className="hidden" /></label>{photos.length>0&&<span className="ml-3 text-xs text-[#6EAEC6]">{photos.length} photo(s) ready</span>}</form>}
+                {readOnly ? <div className="border-t border-white/10 pt-4 text-sm text-white/38">{active.status === "booked" ? "This quote has been booked. Manage the appointment from your dashboard." : "This chat is closed and read-only."}</div> : <form onSubmit={send} className="border-t border-white/10 pt-4"><div className="flex gap-2"><textarea rows={3} aria-label="Message" className={input} value={reply} onChange={(e)=>setReply(e.target.value)} placeholder="Message Car Dash…" /><button className="rounded-full bg-[#6EAEC6] px-5 font-semibold text-[#0B1822]">Send</button></div></form>}
+                {!readOnly && <SendPhotos endpoint={`/api/quotes/${active.id}`} onSent={() => void load()}/>} 
                 {error && <p className="mt-3 text-sm text-[#6EAEC6]">{error}</p>}
               </div>
             ) : (

@@ -38,8 +38,8 @@ export default function SmsAttachments({ sid, body = "" }: { sid?: string | null
   return <div ref={container}>
     {status === "loading" && expected && <p className="mt-2 text-xs opacity-70">Loading attachments…</p>}
     {status === "error" && <button type="button" onClick={() => setAttempt(value => value + 1)} className="mt-2 text-xs underline">Could not check attachments. Retry</button>}
-    {status === "ready" && expected && !media.length && <p className="mt-2 text-xs opacity-70">Photo unavailable. Ask the customer to resend it.</p>}
+    {status === "ready" && expected && !media.length && <p className="mt-2 text-xs opacity-70">Attachment unavailable. Ask the customer to resend it.</p>}
     <MessagePhotoGallery photos={photoUrls} className="mt-3 flex flex-wrap gap-2" thumbnailClassName="max-h-56 max-w-full rounded-xl object-contain" altPrefix="Customer MMS photo" />
-    {otherMedia.map(item => <a key={item.sid} href={item.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm underline">Open {item.contentType || "SMS attachment"}</a>)}
+    {otherMedia.map(item => <div key={item.sid} className="mt-2 max-w-lg">{/^video\/(mp4|webm|quicktime|3gpp|3gpp2)$/i.test(item.contentType) && <video src={item.url} controls playsInline preload="metadata" aria-label="Video received via text" className="max-h-80 w-full rounded-xl bg-black object-contain" />}<a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm underline">{item.contentType.startsWith("video/") ? "Open video" : "Open " + (item.contentType || "SMS attachment")}</a></div>)}
   </div>;
 }

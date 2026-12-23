@@ -1,3 +1,5 @@
+import { handleVideoAction, messageMedia } from "@/lib/chat-video";
+import { attachmentDescription } from "@/lib/video-attachment";
 import { updateQuoteState } from "@/lib/quote-state";
 import { getClientIp } from "@/lib/support-security";
 import { NextRequest, NextResponse } from "next/server";
@@ -116,10 +118,11 @@ export async function POST(
   }
 
   const message = String(body.message || "").trim().slice(0, 3000);
-  const attachments: unknown[] = Array.isArray(body.attachments) ? body.attachments.slice(0, 3) : [];
-  if (attachments.some((item) => typeof item !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,/i.test(item) || item.length > 650000)) {
-    return NextResponse.json({ error: "Each quote photo must be a JPG, PNG, or WebP image under the upload limit." }, { status: 400 });
-  }
+  const videoAction = await handleVideoAction(body, "quote:" + id);
+  if (videoAction) return videoAction;
+  let attachments: string[];
+  try { attachments = await messageMedia(body.attachments, "quote:" + id); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid attachment." }, { status: 400 }); }
 
   if (!message && !attachments.length) {
     return NextResponse.json({ error: "Message required" }, { status: 400 });
@@ -129,7 +132,7 @@ export async function POST(
     data: {
       threadId: id,
       sender: allowed.staff ? "team" : "customer",
-      body: message || "Photo attachment",
+      body: message || attachmentDescription(attachments),
       attachmentsJson: attachments.length ? JSON.stringify(attachments) : null,
     },
   });
@@ -160,11 +163,11 @@ export async function POST(
     if (details) {
       await notifyQuoteDiscord({
         clientIp: getClientIp(request),
-        title: attachments.length ? "New customer quote reply + photos" : "New customer quote reply",
+        title: attachments.length ? "New customer quote reply + attachments" : "New customer quote reply",
         customerName: details.user?.name || details.guestName || "Guest",
         customerEmail: details.user?.email || details.guestEmail || undefined,
         subject: details.subject,
-        message: message || "Photo attachment",
+        message: message || attachmentDescription(attachments),
         vehicle: details.vehicle
           ? [details.vehicle.year, details.vehicle.make, details.vehicle.model, details.vehicle.trim]
               .filter(Boolean)

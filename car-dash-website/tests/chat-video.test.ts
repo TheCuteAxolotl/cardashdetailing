@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { prisma } from "../src/lib/prisma";
+import { handleVideoAction, messageMedia, serveChatVideo, smallMmsVideoUrls, revokeVideoAttachments, videoLinks } from "../src/lib/chat-video";
+
+async function main() {
+  const rows = new Map<string, string>();
+  const db = prisma.siteContent as any;
+  db.count = async () => 0;
+  db.create = async ({data}: any) => { rows.set(data.key, data.value); };
+  db.findUnique = async ({where}: any) => rows.has(where.key) ? {value: rows.get(where.key)} : null;
+  db.update = async ({where, data}: any) => { rows.set(where.key, data.value); };
+  db.deleteMany = async ({where}: any) => { for (const key of where.key.in) rows.delete(key); };
+  const bytes = Buffer.from("test-video-payload");
+  const payload = {action:"prepareChatVideo",contentType:"video/mp4",size:bytes.length,data:"data:video/mp4;base64,"+bytes.toString("base64")};
+  assert.equal(await handleVideoAction({action:"message"}, "quote:1"), null);
+  assert.equal((await handleVideoAction({...payload, contentType:"text/html"}, "quote:1"))?.status, 400);
+  assert.equal((await handleVideoAction({...payload, size:99}, "quote:1"))?.status, 400);
+  const prepared = await handleVideoAction(payload, "quote:1");
+  assert.equal(prepared?.status, 200);
+  const {attachment} = await prepared!.json();
+  const token = attachment.split("/").pop();
+  const request = new Request("https://cardashdetailing.com"+attachment);
+  assert.equal((await serveChatVideo(request,token)).status, 404);
+  await assert.rejects(messageMedia([attachment], "quote:2"), /unavailable/);
+  await assert.rejects(messageMedia([attachment,attachment], "quote:1"), /one video/);
+  await assert.rejects(messageMedia(["https://example.com/video.mp4"], "quote:1"));
+  const photo = "data:image/jpeg;base64,YQ==";
+  assert.deepEqual(await messageMedia([photo], "quote:1"), [photo]);
+  assert.deepEqual(await messageMedia([attachment], "quote:1"), [attachment]);
+  assert.equal((await serveChatVideo(request,token)).status, 200);
+  const range = await serveChatVideo(new Request(request.url,{headers:{Range:"bytes=2-5"}}),token);
+  assert.equal(range.status,206);
+  assert.equal(range.headers.get("content-range"),"bytes 2-5/"+bytes.length);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(2,6));
+  const head = await serveChatVideo(new Request(request.url,{method:"HEAD"}),token);
+  assert.equal(head.headers.get("content-length"),String(bytes.length));
+  assert.equal((await serveChatVideo(new Request(request.url,{headers:{Range:"bytes=999-"}}),token)).status,416);
+  assert.equal(videoLinks([photo,attachment]).length,1);
+  assert.equal((await smallMmsVideoUrls([attachment])).length,1);
+  await revokeVideoAttachments(JSON.stringify([photo,attachment]));
+  assert.equal((await serveChatVideo(request,token)).status,404);
+  console.log("Chat video validation, scope checks, photos, publish, byte ranges, MMS link, and revocation passed.");
+}
+main().catch(error => { console.error(error); process.exitCode=1; });

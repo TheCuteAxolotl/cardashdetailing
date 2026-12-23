@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
+import { isChatVideo } from "@/lib/video-attachment";
 
 type Props = {
   photos: readonly string[];
@@ -20,7 +21,8 @@ export default function MessagePhotoGallery({
   thumbnailClassName = "h-32 w-32 max-w-full rounded-xl object-cover sm:h-44 sm:w-44",
   altPrefix = "Message photo",
 }: Props) {
-  const images = photos.filter(src => typeof src === "string" && src.length > 0);
+  const images = photos.filter(src => typeof src === "string" && src.length > 0 && !isChatVideo(src));
+  const videos = photos.filter(isChatVideo);
   const [mounted, setMounted] = useState(false);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -85,9 +87,10 @@ export default function MessagePhotoGallery({
     } else lastTap.current = { time: now, x: t.clientX, y: t.clientY };
   }
 
-  if (!images.length) return null;
+  if (!images.length && !videos.length) return null;
   return <>
     <div className={className}>
+      {videos.map((src, i) => <div key={src + ":video:" + i} className="w-full max-w-lg min-w-0"><video aria-label="Message video" src={src} controls playsInline preload="metadata" className="max-h-80 w-full rounded-xl bg-black object-contain" /><a className="mt-1 block text-xs underline" href={src} target="_blank" rel="noopener noreferrer">Open video</a></div>)}
       {images.map((src, i) => (
         <button type="button" key={src + ":" + i} onClick={() => setOpenIndex(i)}
           aria-label={"View " + altPrefix.toLowerCase() + " " + (i + 1) + " of " + images.length + " full screen"}
@@ -98,7 +101,7 @@ export default function MessagePhotoGallery({
         </button>
       ))}
     </div>
-    {mounted && openIndex !== null && createPortal(
+    {mounted && openIndex !== null && images[openIndex] && createPortal(
       <div role="dialog" aria-modal="true" aria-label="Full-screen message photos"
         className="fixed inset-0 z-[99999] flex flex-col bg-[#080808] text-white" style={{height:"100dvh",overscrollBehavior:"contain"}}>
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#161616] px-3 py-3 sm:px-5" style={{paddingTop:"max(12px, env(safe-area-inset-top))"}}>

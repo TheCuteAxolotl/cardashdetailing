@@ -1,5 +1,6 @@
+import { handleVideoAction, messageMedia } from "@/lib/chat-video";
+import { attachmentDescription } from "@/lib/video-attachment";
 import { getClientIp } from "@/lib/support-security";
-import {messagePhotos} from "@/lib/message-photos";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
@@ -140,7 +141,11 @@ export async function POST(
       return await enableChatSms(request, body, bookingSmsContact(allowed.booking));
     }
     const message = String(body.message || "").trim().slice(0, 3000);
-    const attachments=messagePhotos(body.attachments);
+    const videoAction = await handleVideoAction(body, "booking:" + id);
+    if (videoAction) return videoAction;
+    let attachments: string[];
+    try { attachments = await messageMedia(body.attachments, "booking:" + id); }
+    catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid attachment." }, { status: 400 }); }
     if (!message && !attachments.length) {
       return NextResponse.json({ error: "Message required." }, { status: 400 });
     }
@@ -151,7 +156,7 @@ export async function POST(
       data: {
         conversationId: conversation.id,
         sender: allowed.viewer === "staff" ? "team" : "customer",
-        body: message||"Photo attachment",
+        body: message||attachmentDescription(attachments),
         attachmentsJson:attachments.length?JSON.stringify(attachments):null,
         channel: "web",
       },

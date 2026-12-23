@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, isOwnerAccount } from "@/lib/permissions";
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
+import { revokeVideoAttachments } from "@/lib/chat-video";
 import { DELETED_MESSAGE } from "@/lib/deleted-message";
 
 export async function DELETE(request: NextRequest) {
@@ -15,6 +16,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Invalid message." }, { status: 400 });
   }
   await ensureBookingChatSchema();
+  const prior = kind === "quote" ? await prisma.quoteMessage.findUnique({where:{id},select:{attachmentsJson:true}}) : kind === "booking" ? await prisma.bookingMessage.findUnique({where:{id},select:{attachmentsJson:true}}) : await prisma.unmatchedSmsMessage.findUnique({where:{id},select:{attachmentsJson:true}});
   const data = { body: DELETED_MESSAGE, attachmentsJson: null };
   // System entries include consent and booking metadata; they are not deletable chat messages.
   const result = kind === "quote"
@@ -23,5 +25,6 @@ export async function DELETE(request: NextRequest) {
       ? await prisma.bookingMessage.updateMany({ where: { id, sender: { not: "system" } }, data })
       : await prisma.unmatchedSmsMessage.updateMany({ where: { id }, data });
   if (!result.count) return NextResponse.json({ error: "Message not found." }, { status: 404 });
+  if (prior?.attachmentsJson) await revokeVideoAttachments(prior.attachmentsJson);
   return NextResponse.json({ ok: true });
 }

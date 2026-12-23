@@ -1,6 +1,7 @@
+import { handleVideoAction, messageMedia } from "@/lib/chat-video";
+import { attachmentDescription } from "@/lib/video-attachment";
 import { getClientIp } from "@/lib/support-security";
 import { discordIpLine } from "@/lib/discord-ip";
-import {messagePhotos} from "@/lib/message-photos";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAccountFromRequest, isOwnerAccount, hasStaffPermission } from "@/lib/permissions";
@@ -128,7 +129,11 @@ export async function POST(
 
   const payload = await request.json();
   const {message}=payload;
-  const attachments=messagePhotos(payload.attachments);
+  const videoAction = await handleVideoAction(payload, "support:" + id);
+    if (videoAction) return videoAction;
+    let attachments: string[];
+    try { attachments = await messageMedia(payload.attachments, "support:" + id); }
+    catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid attachment." }, { status: 400 }); }
   const body = cleanText(message, 1500);
 
   if (!body && !attachments.length) {
@@ -159,7 +164,7 @@ export async function POST(
     data: {
       ticketId: id,
       sender: access.staff ? "team" : "visitor",
-      body:body||"Photo attachment",
+      body:body||attachmentDescription(attachments),
       attachmentsJson:attachments.length?JSON.stringify(attachments):null,
     },
   });

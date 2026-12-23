@@ -1,5 +1,6 @@
 "use client";
 import SendPhotos from "@/components/SendPhotos";
+import MessagePhotoGallery from "@/components/MessagePhotoGallery";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
@@ -247,7 +248,7 @@ export default function OwnerSupportPage() {
                       key={supportMessage.id}
                       className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-6 ${supportMessage.sender === "team" ? "ml-auto bg-[#6EAEC6] text-[#0B1822]" : "bg-white/7 text-white/75"}`}
                     >
-                      <span className="whitespace-pre-wrap">{supportMessage.body}</span>{supportMessage.attachmentsJson&&<div className="mt-2 flex flex-wrap gap-2">{(JSON.parse(supportMessage.attachmentsJson) as string[]).map((src,index)=><img key={index} src={src} alt="Message photo" className="max-h-56 max-w-full rounded-lg"/>)}</div>}
+                      <span className="whitespace-pre-wrap">{supportMessage.body}</span>{supportMessage.attachmentsJson&&<MessagePhotoGallery photos={JSON.parse(supportMessage.attachmentsJson) as string[]} thumbnailClassName="max-h-56 max-w-full rounded-lg object-contain" />}
                     </div>
                   ))}
                 </div>
