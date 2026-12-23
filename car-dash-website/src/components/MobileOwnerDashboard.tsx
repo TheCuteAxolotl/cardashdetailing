@@ -6,6 +6,7 @@ import { bookingServiceAddress } from "@/lib/booking-owner-details";
 import OwnerPrivacyControls from "@/components/OwnerPrivacyControls";
 import { useOwnerScreenPrivacy, normalizeContactPhone, safeCustomerText, type ContactAliases } from "@/lib/owner-screen-privacy";
 import type { EditableBooking } from "@/components/BookingDetailsEditor";
+import { bookingPriceLabel, serviceColor } from "@/lib/service-calendar";
 
 type Activity = { id:string; kind:string; title:string; detail:string; href:string; time:string };
 type MobileProps = {
@@ -68,13 +69,13 @@ function MobileStop({
  const phone=(booking.customerPhone||"").trim();
  const label=booking.status||"Requested";
  const displayName=recording?"Client "+(index+1):safeCustomerText(aliases[normalizeContactPhone(phone)]||booking.customerName||"Customer",aliases);
- return <article className="rounded-2xl border border-white/[.09] bg-[#201f1d] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.025)]">
+ return <article className="rounded-2xl border border-white/[.09] bg-[#201f1d] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.025)]" style={{borderLeftColor:recording?"#d6b779":serviceColor(booking),borderLeftWidth:4}}>
    <div className="flex items-start gap-3">
      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#d6b779]/40 bg-[#d6b779]/10 text-sm font-bold text-[#e8cf9e]">{index+1}</div>
      <div className="min-w-0 flex-1">
        <div className="flex flex-wrap items-center justify-between gap-2">
          <p className="text-sm font-semibold text-[#f7efe2]">{time(booking.preferredTime)}</p>
-         {booking.quotedPrice!=null&&<p className="text-sm font-semibold tabular-nums text-[#e7cf9f]">{money(Number(booking.quotedPrice))}</p>}
+         <p className="text-sm font-semibold tabular-nums text-[#e7cf9f]">{bookingPriceLabel(booking)}</p>
        </div>
        <h4 className="mt-1 text-base font-semibold tracking-tight text-[#f4ede1]">{displayName}</h4>
        <p className="mt-1 text-xs leading-5 text-[#bdb2a3]">{recording?"Detailing appointment":safeCustomerText(booking.serviceName||"Detailing service",aliases)}</p>

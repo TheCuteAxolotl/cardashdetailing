@@ -4,6 +4,8 @@ import CalendarSubscription from "@/components/CalendarSubscription";
 import TeamDayCalendar from "@/components/TeamDayCalendar";
 import { chicagoClock } from "@/lib/team-calendar";
 import OwnerCalendarBoard from "@/components/OwnerCalendarBoard";
+import ServiceRevenueSummary, { ServiceColorLegend } from "@/components/ServiceRevenueSummary";
+import { isCancelled } from "@/lib/service-calendar";
 import BookingDetailsEditor, {
   type EditableBooking,
 } from "@/components/BookingDetailsEditor";
@@ -37,12 +39,6 @@ const EMPTY_DRAFT: TaskDraft = {
   color: "#4f8fa9",
   type: "todo",
 };
-
-const money = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 
 function dateFromIso(value: string) {
   const [year, month, day] = value.split("-").map(Number);
@@ -130,7 +126,7 @@ export default function OwnerSchedulePage() {
   const [tasks, setTasks] = useState<OwnerScheduleTask[]>([]);
   const [bookingColors, setBookingColors] = useState<Record<string, string>>({});
   const [accentColor, setAccentColor] = useState("#d6b779");
-  const [view, setView] = useState<ViewMode>("day");
+  const [view, setView] = useState<ViewMode>("month");
   const [selectedDay, setSelectedDay] = useState(() => chicagoClock().date);
   const [cursor, setCursor] = useState(() => {
     const today = dateFromIso(chicagoClock().date);
@@ -201,7 +197,7 @@ export default function OwnerSchedulePage() {
     () =>
       bookings.filter(
         (booking) =>
-          String(booking.status || "").toLowerCase() !== "cancelled" &&
+          !isCancelled(booking) &&
           booking.preferredDate,
       ),
     [bookings],
@@ -260,10 +256,7 @@ export default function OwnerSchedulePage() {
         (task) => task.type === "todo" && !task.completed,
       ).length,
       plans: periodTasks.filter((task) => task.type === "plan").length,
-      revenue: periodBookings.reduce(
-        (total, booking) => total + Number(booking.quotedPrice || 0),
-        0,
-      ),
+      periodBookings,
     };
   }, [view, weekDays, monthDays, cursor, activeBookings, tasks]);
 
@@ -473,9 +466,10 @@ export default function OwnerSchedulePage() {
           </p>
         )}
 
+        <div className="mt-5"><ServiceRevenueSummary bookings={periodStats.periodBookings} period={view === "month" ? cursor.toLocaleDateString("en-US",{month:"long",year:"numeric"}) : view === "week" ? "Selected week" : "Selected day"} /></div>
         {view !== "day" && (
           <section
-            className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4"
+            className="mt-3 grid grid-cols-3 gap-2 sm:gap-3"
             aria-label="Calendar summary"
           >
             {[
@@ -489,11 +483,6 @@ export default function OwnerSchedulePage() {
                 "Plans",
                 String(periodStats.plans),
                 view === "month" ? "This month" : "This week",
-              ],
-              [
-                "Booked value",
-                periodStats.revenue ? money.format(periodStats.revenue) : "—",
-                "Quoted totals",
               ],
             ].map(([label, value, caption]) => (
               <div
@@ -644,33 +633,10 @@ export default function OwnerSchedulePage() {
           )}
         </section>
 
-        {view !== "day" && (
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 px-1 text-xs text-[#b9b5ad]">
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[#214335] ring-1 ring-[#396958]" />{" "}
-              Confirmed
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[#4c3924] ring-1 ring-[#86673b]" />{" "}
-              Pending
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[#243c52] ring-1 ring-[#3b5d78]" />{" "}
-              Completed
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[#36324c] ring-1 ring-[#555177]" />{" "}
-              Plans
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded bg-[#253b46] ring-1 ring-[#526a75]" />{" "}
-              To-dos
-            </span>
-            <p className="w-full text-[11px] text-[#8f8980]">
-              Private tasks aren't visible to customers. On phones, tap any date to see its events.
-            </p>
-          </div>
-        )}
+        <div className="mt-4 space-y-2 px-1">
+          <ServiceColorLegend />
+          <p className="text-[11px] text-[#a9a49b]">Daily totals exclude pending and cancelled bookings. *Some confirmed jobs have no price yet. Tap any date for its bookings and private tasks.</p>
+        </div>
 
         <details className="mt-6 rounded-xl border border-white/10 bg-[#1b1b1b]">
           <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-[#f4efe5]">

@@ -5,10 +5,12 @@ import OwnerAppIcon from "@/components/OwnerAppIcon";
 import type { EditableBooking } from "@/components/BookingDetailsEditor";
 import { bookingServiceAddress } from "@/lib/booking-owner-details";
 import type { OwnerScheduleTask } from "@/lib/owner-schedule";
+import ServiceRevenueSummary, { ServiceColorLegend } from "@/components/ServiceRevenueSummary";
+import { bookedTotals, bookingPriceLabel, calendarMoney, isCancelled, serviceColor } from "@/lib/service-calendar";
 
 export type ScheduleView = "month" | "week" | "day" | "agenda" | "locations";
 type StatusFilter = "all" | "pending" | "confirmed" | "completed";
-type Event = { id: string; date: string; time: string; title: string; detail: string; booking?: EditableBooking; task?: OwnerScheduleTask; tone: string };
+type Event = { id: string; date: string; time: string; title: string; detail: string; booking?: EditableBooking; task?: OwnerScheduleTask; tone: string; color: string };
 const C = {
   gold: "border-[#a98d50]/45 bg-[#51452a] text-[#f6dfac]",
   green: "border-[#6d987b]/45 bg-[#264637] text-[#d2efdc]",
@@ -26,7 +28,6 @@ const timeText = (value?:string|null) => {
  if(!match || Number(match[1])>23 || Number(match[2])>59) return "Time TBD";
  const h=Number(match[1]); return (h%12||12)+":"+match[2]+" "+(h>=12?"PM":"AM");
 };
-const money = (n:number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
 const weekStart = (d:Date) => plusDays(d,-d.getDay());
 const bookingTone = (status?: string) => {
  const s=(status||"").toLowerCase();
@@ -37,13 +38,14 @@ const bookingTone = (status?: string) => {
  return C.plum;
 };
 export default function OwnerScheduleOverview({
- bookings, tasks, loading, onEditBooking, initialDate,
+ bookings, tasks, loading, onEditBooking, initialDate, bookingColors = {},
 }:{
  bookings:EditableBooking[];
  tasks:OwnerScheduleTask[];
  loading:boolean;
  onEditBooking:(booking:EditableBooking)=>void;
  initialDate?:string;
+ bookingColors?:Record<string,string>;
 }){
  const [anchor,setAnchor]=useState(()=>fromISO(initialDate || dateText(new Date())));
  const [selected,setSelected]=useState(()=>initialDate || dateText(new Date()));
@@ -56,7 +58,7 @@ export default function OwnerScheduleOverview({
  const today=initialDate||dateText(new Date());
  const activeBookings=useMemo(()=>bookings.filter(b=>{
   const s=(b.status||"").toLowerCase();
-  return Boolean(b.preferredDate) && (status==="all" || (status==="confirmed"
+  return Boolean(b.preferredDate) && !isCancelled(b) && (status==="all" || (status==="confirmed"
    ? ["confirmed","accepted","approved"].includes(s) : s===status));
  }),[bookings,status]);
  const events=useMemo<Event[]>(()=>{
@@ -64,26 +66,25 @@ export default function OwnerScheduleOverview({
    ...activeBookings.map(b=>({
     id:"booking:"+b.id,date:b.preferredDate!,time:b.preferredTime||"99:99",
     title:b.customerName||"Customer", detail:b.serviceName||"Detailing",
-    booking:b,tone:bookingTone(b.status),
+    booking:b,tone:bookingTone(b.status),color:serviceColor(b,bookingColors),
    })),
    ...tasks.filter(t=>t.date).map(t=>({
     id:"task:"+t.id,date:t.date,time:t.time||"99:99",title:t.title,
     detail:t.type==="plan"?"Owner plan":"Owner task",task:t,
-    tone:t.completed?C.neutral:C.plum,
+    tone:t.completed?C.neutral:C.plum,color:t.color,
    })),
   ];
   return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title));
- },[activeBookings,tasks]);
+ },[activeBookings,tasks,bookingColors]);
  const indexed=useMemo(()=>{
   const groups=new Map<string,Event[]>();
   for(const e of events)groups.set(e.date,[...(groups.get(e.date)||[]),e]);
   return groups;
  },[events]);
- const createOn = (date:string) => window.location.assign("/owner/schedule?add=" + encodeURIComponent(date));
  const selectDate=(value:string)=>{setSelected(value);setAnchor(fromISO(value));};
  const step=(direction:number)=>{
   const next=new Date(anchor);
-  if(view==="month")next.setMonth(anchor.getMonth()+direction);
+  if(view==="month"){next.setDate(1);next.setMonth(anchor.getMonth()+direction);}
   else next.setDate(anchor.getDate()+direction*(view==="week"?7:1));
   setAnchor(next);
   setSelected(dateText(next));
@@ -98,7 +99,7 @@ export default function OwnerScheduleOverview({
  const periodEnd = view==="month"?dateText(new Date(anchor.getFullYear(),anchor.getMonth()+1,0,12))
   : view==="week"?dateText(weekDays[6]):selected;
  const periodBookings = activeBookings.filter(b=>b.preferredDate!>=periodStart&&b.preferredDate!<=periodEnd);
- const periodValue = periodBookings.reduce((sum,b)=>sum+(Number(b.quotedPrice)||0),0);
+ const periodTotals = bookedTotals(periodBookings);
  const open = (event:Event)=>{ if(event.booking)onEditBooking(event.booking); else if(event.task)window.location.assign("/owner/schedule?editTask=" + encodeURIComponent(event.task.id)); };
  const title = view==="month"?monthTitle(anchor):view==="week"
   ? dayName(weekDays[0])+" – "+dayName(weekDays[6]) : view==="agenda" ? "Upcoming appointments" : view==="locations" ? "Service locations" : dayName(anchor);
@@ -106,10 +107,10 @@ export default function OwnerScheduleOverview({
 
  const eventBadge=(event:Event,compact:boolean)=>(
   <button type="button" key={event.id} onClick={(e)=>{e.stopPropagation();open(event);}}
-   title={timeText(event.time)+" · "+event.title+" · "+event.detail}
-   className={"block w-full min-w-0 truncate rounded-md border px-1.5 py-1 text-left text-[10px] font-medium leading-4 transition hover:brightness-125 sm:px-2 "+event.tone}>
+   title={timeText(event.time)+" · "+event.title+" · "+event.detail+(event.booking?" · "+bookingPriceLabel(event.booking)+" · "+(event.booking.status||"Booking"):"")}
+   className={"block w-full min-w-0 truncate rounded-md border px-1.5 py-1 text-left text-[10px] font-medium leading-4 transition hover:brightness-125 sm:px-2 "+event.tone} style={{borderColor:event.color,backgroundColor:event.color+"24",color:"#f4efe5"}}>
    <span className="font-semibold">{event.time==="99:99"?"":timeText(event.time)+" "}</span>
-   <span>{event.title}</span>{!compact&&<span className="hidden opacity-80 2xl:inline"> · {event.detail}</span>}
+   <span>{event.title}</span>{!compact&&<span className="hidden opacity-80 2xl:inline"> · {event.detail}</span>}{event.booking&&<span className="block font-bold tabular-nums">{bookingPriceLabel(event.booking)}</span>}
   </button>
  );
  return <section className="owner-calendar-overview overflow-hidden rounded-2xl border border-white/[.12] bg-[#1c1c1b]">
@@ -117,10 +118,10 @@ export default function OwnerScheduleOverview({
      <div>
        <p className="text-[10px] font-bold uppercase tracking-[.20em] text-[#d6b779]">Work calendar</p>
        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#f5eee2] sm:text-2xl">{title}</h2>
-       <p className="mt-1 text-xs text-[#aba397]">{loading?"Loading appointments…":periodBookings.length+" scheduled appointments"} · {money(periodValue)} in booked value</p>
+       <p className="mt-1 text-xs text-[#aba397]">{loading?"Loading appointments…":periodTotals.count+" booked appointments"} · {calendarMoney(periodTotals.total)} in booked value</p>
      </div>
      <div className="flex flex-wrap items-center gap-2">
-       <button onClick={()=>{const now=new Date();setAnchor(now);setSelected(dateText(now));}}
+       <button onClick={()=>{const now=fromISO(today);setAnchor(now);setSelected(today);}}
         className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-[#e6ddd1] hover:bg-white/10">Today</button>
        <button onClick={()=>step(-1)} aria-label="Previous period" className="grid h-9 w-9 place-items-center rounded-lg border border-white/15 text-[#dfd3c4] hover:bg-white/10"><OwnerAppIcon name="chevron-left" className="h-4 w-4"/></button>
        <button onClick={()=>step(1)} aria-label="Next period" className="grid h-9 w-9 place-items-center rounded-lg border border-white/15 text-[#dfd3c4] hover:bg-white/10"><OwnerAppIcon name="chevron-right" className="h-4 w-4"/></button>
@@ -139,13 +140,9 @@ export default function OwnerScheduleOverview({
        {views.map(v=><button key={v} type="button" aria-pressed={view===v}
         onClick={()=>setView(v)} className={"rounded-lg px-3 py-2 text-xs font-semibold capitalize transition "+(view===v?"bg-[#d6b779] text-[#191714]":"text-[#bdb4a8] hover:bg-white/10 hover:text-white")}>{v}</button>)}
      </div>
-     <div className="flex flex-wrap gap-3 text-[10px] text-[#c3b9ad]">
-       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#b59a5c]"/>Pending</span>
-       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#77a68b]"/>Confirmed</span>
-       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#88a9bd]"/>Completed</span>
-       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#9d89b9]"/>Tasks</span>
-     </div>
+     <ServiceColorLegend />
    </div>
+   {!loading && (view==="month"||view==="week"||view==="day") && <div className="p-3 sm:p-4"><ServiceRevenueSummary bookings={periodBookings} period={title}/></div>}
 
    {view==="month"&&<div className="overflow-x-auto">
      <div className="min-w-[630px]">
@@ -155,9 +152,11 @@ export default function OwnerScheduleOverview({
            const id=dateText(d),onMonth=d.getMonth()===anchor.getMonth(),current=id===today;
            const rows=indexed.get(id)||[];
            const selectedDay=id===selected;
-           return <div key={id} onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) createOn(id); }}
+           const totals=bookedTotals(rows.flatMap(e=>e.booking?[e.booking]:[]));
+           return <div key={id} onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) selectDate(id); }}
              className={"min-h-[99px] min-w-0 border-b border-r border-white/[.09] px-1.5 py-1.5 text-left align-top transition sm:min-h-[124px] sm:px-2 sm:py-2 "+(selectedDay?"bg-[#d6b779]/10 ring-1 ring-inset ring-[#d6b779]/35":"hover:bg-white/[.035]")+" "+(!onMonth?"opacity-40":"")}>
-             <button type="button" onClick={()=>createOn(id)} aria-pressed={selectedDay} aria-label={dayName(d)+", "+rows.length+" items"} className={"mb-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold "+(current?"bg-[#d6b779] text-[#181715]":selectedDay?"text-[#f1d59e]":"text-[#c5bdb2]")}>{d.getDate()}</button>
+             <button type="button" onClick={()=>selectDate(id)} aria-pressed={selectedDay} aria-label={dayName(d)+", "+rows.length+" items"} className={"mb-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold "+(current?"bg-[#d6b779] text-[#181715]":selectedDay?"text-[#f1d59e]":"text-[#c5bdb2]")}>{d.getDate()}</button>
+             {totals.count>0&&<p className="mb-1 text-xs font-bold tabular-nums text-[#e5c995]">{calendarMoney(totals.total)}{totals.unpriced?" *":""}</p>}
              <span className="block space-y-1">{rows.slice(0,3).map(e=>eventBadge(e,true))}</span>
              {rows.length>3&&<button type="button" onClick={()=>{selectDate(id);setView("day");}} className="mt-1 block text-[10px] font-semibold text-[#d6b779]">+{rows.length-3} more</button>}
            </div>;
@@ -168,9 +167,9 @@ export default function OwnerScheduleOverview({
 
    {view==="week"&&<div className="overflow-x-auto">
      <div className="grid min-w-[630px] grid-cols-7">
-       {weekDays.map(d=>{const id=dateText(d),rows=indexed.get(id)||[];return <div key={id} className={"min-h-[320px] border-r border-white/10 p-2 "+(id===today?"bg-[#d6b779]/[.045]":"")}>
-        <button onClick={()=>createOn(id)} className={"mb-3 block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold "+(id===today?"bg-[#d6b779] text-[#191714]":"bg-[#282723] text-[#d8cfc0] hover:bg-[#39362e]")}>{d.toLocaleDateString("en-US",{weekday:"short"})}<span className="block text-xl">{d.getDate()}</span></button>
-        <div className="space-y-1.5">{rows.map(e=>eventBadge(e,false))}</div>
+       {weekDays.map(d=>{const id=dateText(d),rows=indexed.get(id)||[];const totals=bookedTotals(rows.flatMap(e=>e.booking?[e.booking]:[]));return <div key={id} className={"min-h-[320px] border-r border-white/10 p-2 "+(id===today?"bg-[#d6b779]/[.045]":"")}>
+        <button onClick={()=>selectDate(id)} className={"mb-3 block w-full rounded-lg px-2 py-2 text-left text-xs font-semibold "+(id===today?"bg-[#d6b779] text-[#191714]":"bg-[#282723] text-[#d8cfc0] hover:bg-[#39362e]")}>{d.toLocaleDateString("en-US",{weekday:"short"})}<span className="block text-xl">{d.getDate()}</span></button>
+        {totals.count>0&&<p className="mb-2 text-xs font-bold tabular-nums text-[#e5c995]">{calendarMoney(totals.total)}{totals.unpriced?" *":""}</p>}<div className="space-y-1.5">{rows.map(e=>eventBadge(e,false))}</div>
        </div>})}
      </div>
    </div>}
@@ -182,7 +181,7 @@ export default function OwnerScheduleOverview({
            className="flex w-full items-start gap-4 px-5 py-4 text-left hover:bg-white/[.045]">
            <span className="w-[98px] shrink-0 text-xs text-[#d9bd86]">{view==="agenda"?e.date:timeText(e.time)}</span>
            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#f2ebdf]">{e.title}</span><span className="mt-1 block text-xs text-[#b2a99e]">{e.detail} · {timeText(e.time)}</span></span>
-           <span className={"h-3 w-3 shrink-0 rounded-full border "+e.tone}/>
+           <span className="h-3 w-3 shrink-0 rounded-full" style={{backgroundColor:e.color}}/>{e.booking&&<span className="shrink-0 text-xs font-bold tabular-nums text-[#e5c995]">{bookingPriceLabel(e.booking)}</span>}
          </button>)
      }
    </div>}
@@ -217,9 +216,9 @@ export default function OwnerScheduleOverview({
        <a href={"/owner/bookings?create=1&date="+selected} className="rounded-lg border border-[#d6b779]/35 px-3 py-2 text-xs font-semibold text-[#e5ce9f] hover:bg-[#d6b779]/10">Add booking</a>
      </div>
      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-       {selectedEvents.length ? selectedEvents.slice(0,6).map(e=><button key={e.id} onClick={()=>open(e)}
+       {selectedEvents.length ? selectedEvents.map(e=><button key={e.id} onClick={()=>open(e)}
          className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#2a2926] p-3 text-left hover:border-[#d6b779]/40">
-         <span className={"h-9 w-1 shrink-0 rounded "+e.tone}/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[#eee8df]">{e.title}</span><span className="mt-1 block truncate text-[11px] text-[#b4a99c]">{e.detail} · {timeText(e.time)}</span></span>
+         <span className="h-9 w-1 shrink-0 rounded" style={{backgroundColor:e.color}}/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[#eee8df]">{e.title}</span><span className="mt-1 block truncate text-[11px] text-[#b4a99c]">{e.detail} · {timeText(e.time)}{e.booking?" · "+(e.booking.status||"Booking"):""}</span></span>{e.booking&&<span className="shrink-0 text-xs font-bold tabular-nums text-[#e5c995]">{bookingPriceLabel(e.booking)}</span>}
        </button>) : <p className="text-xs text-[#999186]">No jobs or planner tasks on this day.</p>}
      </div>
    </div>}

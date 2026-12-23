@@ -13,6 +13,7 @@ import BookingPaidReceiptDialog from "@/components/BookingPaidReceiptDialog";
 import BookingReminderDialog from "@/components/BookingReminderDialog";
 import BusinessCallButton from "@/components/BusinessCallButton";
 import { bookingServiceAddress } from "@/lib/booking-owner-details";
+import { bookingPriceLabel, serviceColor } from "@/lib/service-calendar";
 import OwnerServicePricing from "@/components/OwnerServicePricing";
 import { KEEP_SERVICE_KEY, type CatalogSource } from "@/lib/booking-catalog";
 import { conditionTagsFromNotes } from "@/lib/booking-conditions";
@@ -559,11 +560,11 @@ export default function OwnerBookings() {
             const canDelete = ["completed", "cancelled"].includes(booking.status);
             const editingSchedule = scheduleEditingId === booking.id;
             return (
-              <article key={booking.id} className="rounded-3xl border border-[#27404F] bg-[#0B1822] p-6">
+              <article key={booking.id} className="rounded-3xl border border-[#27404F] bg-[#0B1822] p-6" style={{borderLeftColor:serviceColor(booking),borderLeftWidth:4}}>
                 <div className="flex flex-col gap-5 lg:flex-row lg:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="text-xl font-semibold">{booking.serviceName}</h2>
+                      <h2 className="text-xl font-semibold"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{backgroundColor:serviceColor(booking)}}/>{booking.serviceName}</h2><span className="text-xl font-bold tabular-nums text-[#e5c995]">{bookingPriceLabel(booking)}</span>
                       {booking.bookingNumber && <span className="text-xs font-medium text-[#e5c995]">{booking.bookingNumber}</span>}
                       <span className="rounded-full border border-[#365262] px-3 py-1 text-xs uppercase text-white/72">{booking.status}</span>
                     </div>
@@ -576,7 +577,6 @@ export default function OwnerBookings() {
                       <p><strong className="text-white">Method:</strong> {booking.serviceMethod}</p>
                       <p><strong className="text-white">Scheduled:</strong> {booking.preferredDate || "Not specified"}{booking.preferredTime ? ` · ${booking.preferredTime}` : ""}</p>
                       <p className="sm:col-span-2 rounded-xl border border-[#d6b779]/25 bg-[#d6b779]/[.06] p-3"><strong className="text-[#d6b779]">Service address:</strong> {(booking.serviceAddress ?? bookingServiceAddress(booking.notes)) ? <><span className="ml-2 text-white">{(booking.serviceAddress ?? bookingServiceAddress(booking.notes))}</span> <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((booking.serviceAddress ?? bookingServiceAddress(booking.notes)))}`} rel="noopener noreferrer" target="_blank" className="ml-2 font-semibold text-[#e5c995] underline">Maps</a></> : <span className="ml-2 text-amber-200">Missing — add before your appointment</span>}</p>
-                      <p><strong className="text-white">Booking total:</strong> <span className="font-semibold text-emerald-300">{booking.quotedPrice != null ? `$${booking.quotedPrice.toFixed(2)}` : "Not entered"}</span></p>
                     </div>
 
                     {editingSchedule && (

@@ -11,7 +11,7 @@ import BookingDetailsEditor, { type EditableBooking } from "@/components/Booking
 import type { OwnerScheduleTask } from "@/lib/owner-schedule";
 
 type Activity={id:string;kind:string;title:string;detail:string;href:string;time:string};
-type DashboardData={bookings:EditableBooking[];tasks:OwnerScheduleTask[];activity:Activity[];unread:number};
+type DashboardData={bookings:EditableBooking[];tasks:OwnerScheduleTask[];bookingColors:Record<string,string>;activity:Activity[];unread:number};
 const cash=(value:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
 function chicagoToday(){
  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
@@ -35,7 +35,7 @@ function stamp(value:string){
 }
 
 export default function OwnerDashboard(){
- const [data,setData]=useState<DashboardData>({bookings:[],tasks:[],activity:[],unread:0});
+ const [data,setData]=useState<DashboardData>({bookings:[],tasks:[],bookingColors:{},activity:[],unread:0});
  const [loaded,setLoaded]=useState(false);
  const [error,setError]=useState("");
  const [editor,setEditor]=useState<EditableBooking|null>(null);
@@ -53,7 +53,7 @@ export default function OwnerDashboard(){
    const activity=results[2].status==="fulfilled" && Array.isArray(results[2].value?.alerts) ? results[2].value.alerts as Activity[] : [];
    const unread=results[3].status==="fulfilled" ? Number(results[3].value?.totalUnread||0) : 0;
    if(bookings) {
-     setData({bookings,tasks,activity,unread:Number.isFinite(unread)?unread:0});
+     setData({bookings,tasks,bookingColors:results[1].status==="fulfilled" ? results[1].value?.bookingColors || {} : {},activity,unread:Number.isFinite(unread)?unread:0});
      setError("");
      setLastUpdated(new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}));
    } else setError("Bookings couldn't load. Check your connection and refresh.");
@@ -132,7 +132,7 @@ export default function OwnerDashboard(){
      </section>
      <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_310px]">
        <div className="min-w-0">
-         <OwnerScheduleOverview bookings={data.bookings} tasks={data.tasks} loading={!loaded} onEditBooking={setEditor} initialDate={today}/>
+         <OwnerScheduleOverview bookings={data.bookings} tasks={data.tasks} bookingColors={data.bookingColors} loading={!loaded} onEditBooking={setEditor} initialDate={today}/>
        </div>
        <aside className="grid min-w-0 gap-4 sm:grid-cols-2 2xl:grid-cols-1" aria-label="Day planner and customer activity">
          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#201f1e]">

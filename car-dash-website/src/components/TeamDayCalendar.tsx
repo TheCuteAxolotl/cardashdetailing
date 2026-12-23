@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { EditableBooking } from "@/components/BookingDetailsEditor";
 import type { OwnerScheduleTask } from "@/lib/owner-schedule";
 import { bookingServiceAddress } from "@/lib/booking-owner-details";
+import { bookingPriceLabel, isCancelled, serviceColor } from "@/lib/service-calendar";
 import { timeMinutes } from "@/lib/booking-duration";
 import {
   validCalendarDate,
@@ -127,7 +128,7 @@ export default function TeamDayCalendar({
   const add = (lane: string, event: Event) =>
     events.set(lane, [...(events.get(lane) || []), event]);
   for (const b of bookings) {
-    if (b.status === "cancelled") continue;
+    if (isCancelled(b)) continue;
     const interval = bookingInterval(b, date);
     if (!interval) {
       if (
@@ -201,7 +202,7 @@ export default function TeamDayCalendar({
       ...event,
       laneId: lane.id,
       laneName: lane.name,
-      color: event.task?.color || (event.booking ? bookingColors[event.booking.id] : "") ||
+      color: event.task?.color || (event.booking ? serviceColor(event.booking, bookingColors) : "") ||
         (lane.id === "pending" ? "#b99454" : lane.id === "plans" ? "#8d7ad6" : palettes[index % palettes.length].border),
     }))
   ).sort((a, b) => a.start - b.start || a.title.localeCompare(b.title));
@@ -320,8 +321,8 @@ export default function TeamDayCalendar({
                   style={{ borderLeftColor: event.color, backgroundColor: event.color + "22" }}>
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-white">{event.title}</span>
-                    {event.booking?.quotedPrice != null && Number(event.booking.quotedPrice) > 0 ? (
-                      <span className="shrink-0 text-[11px] font-bold text-white/85">${Number(event.booking.quotedPrice).toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+                    {event.booking ? (
+                      <span className="shrink-0 text-[11px] font-bold text-white/85">{bookingPriceLabel(event.booking)}</span>
                     ) : event.task?.price != null ? (
                       <span className="shrink-0 text-[11px] font-bold text-white/85">${Number(event.task.price).toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
                     ) : null}
@@ -458,14 +459,14 @@ export default function TeamDayCalendar({
                           width: `calc(${100 / event.columns}% - 6px)`,
                           background: event.task?.color
                             ? event.task.color + "38"
-                            : event.booking && bookingColors[event.booking.id]
-                              ? bookingColors[event.booking.id] + "38"
+                            : event.booking
+                              ? serviceColor(event.booking, bookingColors) + "38"
                               : plan ? "#353535" : pending ? "#4c3924" : palette.bg,
                           borderColor: overlap
                             ? "#ed9b65"
-                            : event.task?.color || (event.booking && bookingColors[event.booking.id]) ||
+                            : event.task?.color || (event.booking && serviceColor(event.booking, bookingColors)) ||
                               (plan ? "#777" : pending ? "#b99454" : palette.border),
-                          color: plan
+                          color: event.booking ? "#f4efe5" : plan
                             ? "#eee"
                             : pending
                               ? "#ffe2ad"
@@ -499,7 +500,7 @@ export default function TeamDayCalendar({
                             )}
                           </>
                         )}
-                        {event.booking?.quotedPrice != null && Number(event.booking.quotedPrice) > 0 && <span className="mt-1 block text-xs font-bold">${Number(event.booking.quotedPrice).toLocaleString("en-US", {maximumFractionDigits:2})}</span>}
+                        {event.booking && <span className="mt-1 block text-xs font-bold">{bookingPriceLabel(event.booking)}</span>}
                         {event.task?.price != null && <span className="mt-1 block text-xs font-bold">${Number(event.task.price).toLocaleString("en-US", {maximumFractionDigits:2})}</span>}
                         {overlap && (
                           <span className="mt-2 block text-[10px] font-bold text-amber-100">
@@ -547,9 +548,9 @@ export default function TeamDayCalendar({
               <button
                 key={b.id}
                 onClick={() => onEditBooking(b)}
-                className="rounded-xl border border-amber-400/30 bg-amber-950/20 px-4 py-3 text-left text-xs text-amber-100"
+                className="rounded-xl border px-4 py-3 text-left text-xs text-[#f4efe5]" style={{borderColor:serviceColor(b,bookingColors),backgroundColor:serviceColor(b,bookingColors)+"24"}}
               >
-                {b.customerName} · {b.serviceName}
+                {b.customerName} · {b.serviceName} · {bookingPriceLabel(b)}
                 <span className="mt-1 block">
                   {!validCalendarDate(b.preferredDate)
                     ? "Appointment date missing / invalid"

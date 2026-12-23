@@ -4,6 +4,7 @@ import { normalizeBookingTime } from "@/lib/booking-availability";
 import type { OwnerScheduleTask } from "@/lib/owner-schedule";
 import type { EditableBooking } from "@/components/BookingDetailsEditor";
 import { bookingServiceAddress } from "@/lib/booking-owner-details";
+import { bookedTotals, bookingPriceLabel, calendarMoney, serviceColor } from "@/lib/service-calendar";
 
 type CalendarBooking = EditableBooking;
 
@@ -89,6 +90,7 @@ export default function OwnerCalendarBoard({
 
   const chosenDate = days.find(day => iso(day) === selectedDay);
   const chosenItems = index.get(selectedDay) || [];
+  const chosenTotals = bookedTotals(chosenItems.flatMap(item => item.kind === "booking" ? [item.booking] : []));
 
   return (
     <>
@@ -110,13 +112,14 @@ export default function OwnerCalendarBoard({
               const withinMonth = day.getMonth() === cursor.getMonth();
               const items = index.get(date) || [];
               const visible = view === "month" ? items.slice(0, 3) : items;
+              const totals = bookedTotals(items.flatMap(item => item.kind === "booking" ? [item.booking] : []));
               return (
                 <div
                   key={date}
                   onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) onSelectDay(date); }}
                   className={[
                     "group relative min-w-0 overflow-hidden border-r border-b border-white/[.08] px-0.5 py-1.5 transition-colors sm:p-3",
-                    view === "month" ? "min-h-[75px] sm:min-h-[136px] lg:min-h-[148px]" : "min-h-[85px] sm:min-h-[320px]",
+                    view === "month" ? "min-h-[88px] sm:min-h-[156px] lg:min-h-[168px]" : "min-h-[98px] sm:min-h-[320px]",
                     withinMonth || view === "week" ? "bg-[#1c1c1c]" : "bg-[#171717]",
                     selected ? "ring-1 ring-inset ring-[#d6b779]/65" : "hover:bg-[#252525]",
                     idx % 7 === 6 ? "border-r-0" : "",
@@ -148,10 +151,12 @@ export default function OwnerCalendarBoard({
                   <div className="flex min-h-[19px] items-start justify-center gap-0.5 px-0.5 sm:hidden" aria-label={items.length + " events"}>
                     {items.slice(0, 3).map(item => (
                       <span key={item.kind + item.id} className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.kind === "booking" ? (bookingColors[item.booking.id] || "#6ea58d") : (item.task.color || accentColor) }} />
+                        title={item.kind === "booking" ? `${item.booking.serviceName} · ${bookingPriceLabel(item.booking)} · ${item.booking.status || "Booking"}` : item.task.title}
+                        style={{ backgroundColor: item.kind === "booking" ? serviceColor(item.booking, bookingColors) : (item.task.color || accentColor) }} />
                     ))}
                     {items.length > 3 && <span className="text-[8px] text-white/65">+{items.length - 3}</span>}
                   </div>
+                  {totals.count > 0 && <p title={`${calendarMoney(totals.total)} booked${totals.unpriced ? ` · ${totals.unpriced} price TBD` : ""}`} className="mb-1 truncate text-center text-[10px] font-semibold tabular-nums text-[#e5c995] sm:text-left sm:text-xs">{calendarMoney(totals.total)}{totals.unpriced ? "*" : ""}</p>}
                   <div className="hidden space-y-1.5 sm:block">
                     {visible.map(item => item.kind === "booking" ? (
                       <button
@@ -160,10 +165,10 @@ export default function OwnerCalendarBoard({
                         onClick={() => onEditBooking(item.booking)}
                         title={prettyTime(item.booking.preferredTime) + " · " + (item.booking.customerName || "Customer") + " · " + (item.booking.serviceName || "Detailing")}
                         className={"block w-full rounded-md border-l-[3px] px-2 py-2 text-left transition hover:brightness-125 " + bookingColor(item.booking.status)}
-                        style={customColor(bookingColors[item.booking.id])}
+                        style={customColor(serviceColor(item.booking, bookingColors))}
                       >
                         <span className="block truncate text-[10px] font-bold leading-4">{compactTime(item.booking.preferredTime)}{item.booking.preferredTime ? " · " : ""}{item.booking.customerName || "Customer"}</span>
-                        <span className="mt-0.5 block truncate text-[10px] leading-4 opacity-85">{item.booking.serviceName || "Detailing"}</span>{item.booking.fieldWork && <span className="block truncate text-[10px]">{item.booking.fieldWork.team || item.booking.fieldWork.lead} · {item.booking.fieldWork.state.replaceAll("_"," ")}</span>}
+                        <span className="mt-0.5 block truncate text-[10px] leading-4 opacity-85">{item.booking.serviceName || "Detailing"}</span><span className="block truncate text-[10px] font-bold tabular-nums">{bookingPriceLabel(item.booking)} · {item.booking.status || "Booking"}</span>{item.booking.fieldWork && <span className="block truncate text-[10px]">{item.booking.fieldWork.team || item.booking.fieldWork.lead} · {item.booking.fieldWork.state.replaceAll("_"," ")}</span>}
                       </button>
                     ) : (
                       <button
@@ -203,6 +208,7 @@ export default function OwnerCalendarBoard({
             <h4 className="mt-1.5 text-lg font-semibold text-[#f4efe5]">
               {chosenDate ? chosenDate.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric"}) : "Choose a date"}
             </h4>
+            <p className="mt-1 text-xs tabular-nums text-[#e5c995]">{chosenTotals.count} booked · {calendarMoney(chosenTotals.total)}{chosenTotals.unpriced ? ` · ${chosenTotals.unpriced} price TBD` : ""}</p>
           </div>
           <button type="button" onClick={() => onAddTask(selectedDay)} className="rounded-xl border border-[#d6b779]/35 px-4 py-2.5 text-xs font-semibold text-[#e5c995] hover:bg-[#d6b779]/10">
             + Add activity
@@ -211,7 +217,7 @@ export default function OwnerCalendarBoard({
         {chosenItems.length ? (
           <div className="mt-3 grid gap-2 sm:mt-4 md:grid-cols-2 xl:grid-cols-3">
             {chosenItems.map(item => item.kind === "booking" ? (
-              <div key={"day-booking-" + item.id} className={"min-w-0 rounded-xl border p-3 sm:p-3.5 " + bookingColor(item.booking.status)} style={customColor(bookingColors[item.booking.id])}>
+              <div key={"day-booking-" + item.id} className={"min-w-0 rounded-xl border p-3 sm:p-3.5 " + bookingColor(item.booking.status)} style={customColor(serviceColor(item.booking, bookingColors))}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
                   <span>{prettyTime(item.booking.preferredTime)}</span>
                   <span className="capitalize opacity-75">{item.booking.status || "Booking"}</span>
@@ -224,7 +230,7 @@ export default function OwnerCalendarBoard({
                       <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(bookingServiceAddress(item.booking.notes))} target="_blank" rel="noopener noreferrer" className="shrink-0 underline">Maps</a>
                     </p>
                   : <p className="mt-3 text-xs font-bold text-amber-200">Service address missing</p>}
-                {Number(item.booking.quotedPrice || 0) > 0 ? <p className="mt-2 text-sm font-semibold">{money(Number(item.booking.quotedPrice))}</p> : null}
+                <p className="mt-2 text-sm font-semibold tabular-nums">{bookingPriceLabel(item.booking)}</p>
                 <button type="button" onClick={() => onEditBooking(item.booking)} className="mt-3 w-full rounded-lg border border-current/30 px-3 py-2 text-xs font-bold hover:brightness-125">Edit booking / address</button>{item.booking.fieldWork && <a className="mt-2 block text-xs underline" href={"/owner/jobs?job="+encodeURIComponent(item.booking.id)}>Open {item.booking.fieldWork.team || item.booking.fieldWork.lead} service record</a>}
               </div>
             ) : (
