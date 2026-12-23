@@ -4,6 +4,7 @@ import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissi
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
 import { ensureGuestQuoteSupport } from "@/lib/quote-guest";
 import { normalizePhoneNumber } from "@/lib/twilio-sms";
+import { smsReplyPermission } from "@/lib/notify/reply-consent";
 import { messageDeliveries } from "@/lib/notify/message-notices";
 
 export async function GET(request: NextRequest) {
@@ -102,5 +103,7 @@ export async function GET(request: NextRequest) {
   const refs = history.filter(m => m.sender === "team" && m.source !== "sms").map(m => `${m.source}:${m.originalId}`);
   const deliveries: Record<string, unknown> = await messageDeliveries(refs).catch(() => ({}));
   const withDelivery = history.map(m => m.sender === "team" && m.source !== "sms" ? { ...m, delivery: deliveries[`${m.source}:${m.originalId}`] || null } : m);
-  return NextResponse.json({ messages: withDelivery }, { headers: { "Cache-Control": "private, no-store" } });
+  const permission = await smsReplyPermission(phone);
+  const replyPermission = { eligible: permission.eligible, reason: permission.reason };
+  return NextResponse.json({ messages: withDelivery, replyPermission }, { headers: { "Cache-Control": "private, no-store" } });
 }

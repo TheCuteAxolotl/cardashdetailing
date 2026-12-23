@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { ensureBookingChatSchema } from "@/lib/booking-chat";
 import { getCurrentAccountFromRequest, hasStaffPermission } from "@/lib/permissions";
 import { normalizePhoneNumber, sendTransactionalSms } from "@/lib/twilio-sms";
-import { smsConsentStatus, phoneHasOptedOut, recordManualVerbalConsent, verbalSmsEnabled, VERBAL_SMS_SCRIPT, VERBAL_SMS_DISCLOSURE_VERSION } from "@/lib/notify/consent";
+import { smsConsentStatus, recordManualVerbalConsent, verbalSmsEnabled, VERBAL_SMS_SCRIPT, VERBAL_SMS_DISCLOSURE_VERSION } from "@/lib/notify/consent";
+import { smsReplyPermission } from "@/lib/notify/reply-consent";
 import { notifyTeamMessage } from "@/lib/notify/message-notices";
 
 export const runtime = "nodejs";
@@ -48,20 +49,15 @@ export async function POST(request: NextRequest) {
 
     // Texting needs valid SMS consent, or the customer texting us first (a reply in a
     // conversation they started). STOP always wins (also enforced in twilio-sms).
-    const consent = await smsConsentStatus(phone, null);
-    const customerTextedUs = Boolean(latestInbound) || Boolean(await prisma.quoteMessage.findFirst({
-      where: { sender: "customer", externalSid: { not: null }, thread: { guestPhone: phone } }, select: { id: true },
-    }));
-    if (consent.reason === "opted_out" || await phoneHasOptedOut(phone)) {
-      return NextResponse.json({ error: "This customer replied STOP and can't be texted. Email them from their booking or quote instead." }, { status: 409 });
+    const consent = await smsReplyPermission(phone);
+    if (consent.reason === "opted_out") {
+      return NextResponse.json({ error: "This customer opted out and can't be texted. Email them from their booking or quote instead." }, { status: 409 });
     }
-    // A released number cannot be used on the strength of an old conversation.
-    const release = await prisma.siteContent.findUnique({ where: { key: "phone_released_at_" + phone }, select: { value: true } });
-    if (!consent.eligible && (consent.reason === "number_released" || Number(release?.value || 0) > 0)) {
+    if (consent.reason === "number_released") {
       return NextResponse.json({ error: "This number was released. Verify the customer's current number and have them opt in directly." }, { status: 409 });
     }
     let recordedPermission = false;
-    if (!consent.eligible && !customerTextedUs) {
+    if (!consent.eligible) {
       const canRecord = Boolean(auth?.id) && verbalSmsEnabled() && !consent.optOutAt && ["unknown", "not_selected"].includes(consent.state);
       if (!canRecord) {
         return NextResponse.json({ error: "Texting is unavailable for this number. Ask the customer to opt in directly or use email." }, { status: 409 });

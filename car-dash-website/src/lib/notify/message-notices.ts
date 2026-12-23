@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getBookingChatUrl, ensureBookingChatSchema } from "@/lib/booking-chat";
 import { getQuoteContact } from "@/lib/quote-sms";
 import { legacyBookingConsent, smsConsentStatus, type SmsConsentStatus } from "@/lib/notify/consent";
+import { smsReplyPermission } from "@/lib/notify/reply-consent";
 import { mmsPhotoUrls } from "@/lib/message-photos";
 import { getPublicSiteUrl } from "@/lib/twilio-sms";
 import { notifyCustomer, type NotifyResult } from "@/lib/notify/notify";
@@ -78,7 +79,7 @@ export type TeamMessageResult = NotifyResult & { summary: string };
  * Every message the owner or staff sends a customer from the dashboard goes through here:
  * - Email: always (no SMS consent needed) — the message, who sent it, the vehicle, and a
  *   secure button to read and reply on the website.
- * - Text: only when the customer has valid SMS consent (consent ledger; STOP always wins).
+ * - Text: valid opt-in or a related manual reply to a customer-initiated SMS (STOP always wins).
  * One notice per chat message (dedupe key = message id), so double clicks, retries and
  * page refreshes never send twice. The message itself stays in the existing conversation.
  */
@@ -142,6 +143,9 @@ export async function notifyTeamMessage(input: TeamMessageNotice): Promise<TeamM
   // Consent is read once here and passed on, so photos are only prepared for MMS
   // when a text will actually be sent.
   consent ||= await smsConsentStatus(phone, legacy);
+  if (input.kind !== "support" && (!input.channels || input.channels.includes("sms"))) {
+    consent = await smsReplyPermission(phone, consent);
+  }
   const smsBody = `Car Dash Detailing — ${sender}: ${text || `sent you ${shown}.`}`.slice(0, SMS_LIMIT - 80) + `\nView or reply: ${link}` + (videos.length ? "\nView video: " + videos.join("\n") : "");
   const greeting = firstName(customerName);
   const result = await notifyCustomer({

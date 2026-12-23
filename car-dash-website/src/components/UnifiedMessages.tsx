@@ -20,6 +20,7 @@ const keyOf = (row: Conversation) => `${row.kind}:${row.id}`;
 function ConversationView({ conversation, owner, canBook, canCall, role, onChanged, onBack }: { conversation: Conversation; owner: boolean; canBook: boolean; canCall: boolean; role: "owner" | "admin"; onChanged: () => void; onBack: () => void }) {
   const historyRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
+  const [replyPermission, setReplyPermission] = useState<{ eligible: boolean; reason: string } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [status, setStatus] = useState(conversation.status);
   const [draft, setDraft] = useState("");
@@ -36,6 +37,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load conversation.");
       setMessages(data.messages || []);
+      setReplyPermission(data.replyPermission || null);
       setStatus(data.status || data.booking?.status || "");
       setError("");
     } catch (error) { if (!signal?.aborted) setError(error instanceof Error ? error.message : "Could not load conversation."); }
@@ -76,6 +78,7 @@ function ConversationView({ conversation, owner, canBook, canCall, role, onChang
       {kind === "sms" && conversation.phone && <span className="text-white/60">{conversation.phone} · Booking, quote and SMS history</span>}
       {canCall && conversation.phone && <BusinessCallButton phoneNumber={conversation.phone} customerName={conversation.name} label="Call from Car Dash" className="rounded-xl border border-[#d6b779]/50 px-3 py-1.5 text-xs font-semibold text-[#f1d59d] disabled:opacity-40" />}
     </div>
+    {kind === "sms" && replyPermission && <p className={`mt-2 text-xs ${replyPermission.eligible ? "text-emerald-300" : "text-amber-200"}`}>{replyPermission.reason === "customer_initiated_reply" ? "Reply enabled · Customer texted first" : replyPermission.eligible ? "SMS consent on file" : replyPermission.reason === "opted_out" ? "SMS blocked · Customer opted out" : replyPermission.reason === "number_released" ? "SMS blocked · Number released" : "No SMS permission on file"}</p>}
     {canBook && sourceMessage && kind !== "quote" && <details className="mt-2 text-sm"><summary className="cursor-pointer">Booking actions</summary><div className="max-h-48 overflow-y-auto"><MessageBookingForm source={{
       type: (sourceMessage.source || kind) === "sms" ? "sms" : "booking-message",
       id: sourceMessage.originalId || sourceMessage.id,
