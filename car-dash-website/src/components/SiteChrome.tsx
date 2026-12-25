@@ -31,6 +31,7 @@ const QUIET_CUSTOMER_PREFIXES = [
   "/invoice",
   "/service-lookup",
   "/ceramic-warranty",
+  "/loyalty",
 ];
 
 export default function SiteChrome({ children, footerBlurb, initialSiteContent, initialPromotions }: { children: ReactNode; footerBlurb: string; initialSiteContent: SiteContent; initialPromotions?: PromotionSettings }) {

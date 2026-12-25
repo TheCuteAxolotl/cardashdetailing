@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { loyaltyTotals, type LoyaltyCard } from "@/lib/loyalty";
+import CustomerLoyaltyShare from "@/components/CustomerLoyaltyShare";
 
 const field = "mt-2 w-full rounded-xl border border-white/20 bg-[#111] px-4 py-3 text-white outline-none focus:border-[#d6b779]";
 const button = "rounded-full border border-white/20 px-5 py-3 text-sm disabled:opacity-40";
@@ -68,7 +69,7 @@ export default function LoyaltyPage() {
       if (!response.ok) throw new Error(data.error || "Could not save the entry.");
       setCards(old => [data.card, ...old.filter(c => c.id !== data.card.id)]);
       setSelected(data.card.id); setMode(null);
-      setMessage(mode === "create" ? "Card created for this vehicle." : mode === "redeem" ? "Free Essential Detail redeemed. Four visits were used; the full history is preserved." : mode === "void" ? "Correction saved. The original entry stays in the history." : "Paid visit recorded. You can punch the physical card now.");
+      setMessage(mode === "create" ? "Card created for this vehicle." : mode === "redeem" ? "Free Essential Detail redeemed. Four visits were used; the full history is preserved." : mode === "void" ? "Correction saved. The original entry stays in the history." : "Paid visit recorded. The customer's digital card will reflect the verified visit.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save. Try again."); }
     finally { pending.current = false; setBusy(false); }
   }
@@ -119,6 +120,7 @@ export default function LoyaltyPage() {
             <div className="my-6 flex gap-3" aria-label={`${totals.balance} verified visits remaining`}>{[1,2,3,4].map(n => <span key={n} className={`grid h-11 w-11 place-items-center rounded-full border ${totals.balance >= n ? "border-[#d6b779] bg-[#d6b779] text-black" : "border-white/25 text-white/40"}`}>{n}</span>)}</div>
             <p className="text-lg text-[#d6b779]">{totals.rewards ? `${totals.rewards} free Essential Detail${totals.rewards > 1 ? "s" : ""} ready` : `${4 - totals.progress} more paid detail${4 - totals.progress === 1 ? "" : "s"} until the reward`}</p><p className="mt-2 text-xs text-white/55">{totals.earned} verified paid visits · {totals.redeemed} rewards redeemed · {totals.balance} unused visits</p>
             <div className="my-6 flex flex-wrap gap-3"><button className={gold} disabled={busy} onClick={() => begin("visit")}>Add paid visit</button><button className={button} disabled={busy || !totals.rewards} onClick={() => begin("redeem")}>Redeem reward</button></div>
+            <CustomerLoyaltyShare key={card.id} cardId={card.id} />
             {!!card.bookings?.length && <section className="mb-6 border-t border-white/15 pt-5"><h3 className="text-lg">Linked bookings</h3><ul className="mt-3 space-y-3">{[...card.bookings].reverse().map(b => <li key={b.id} className="rounded-lg border border-white/10 p-3 text-sm"><p className="font-semibold">{b.service} · {b.date}</p><p className="mt-1 break-words text-white/55">{b.reference}</p><p className="mt-1 text-xs text-[#d6b779]">{b.state === "recorded" ? "Loyalty history linked" : b.state === "payment-review" ? "Payment not verified — record the payment or add a verified paid visit with this reference." : "Prior manual credits may already cover this visit — review history before adding a punch."}</p></li>)}</ul></section>}
             <h3 className="border-t border-white/15 pt-6 text-lg">Visit & correction history</h3>
             <ol className="mt-4 space-y-4">{[...card.events].reverse().map(e => { const reversed = card.events.some(v => v.type === "void" && v.targetId === e.id); return <li key={e.id} className="border-b border-white/10 pb-4 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{e.type === "void" ? "Correction" : e.service}{reversed ? " — reversed" : ""}</strong><span className="text-white/60">{e.date}</span></div><p className="mt-1 text-white/60">{e.type === "opening" ? `${e.credits} verified opening visits` : e.type === "visit" ? "+1 paid visit" : e.type === "redeem" ? "4 visits used · free detail redeemed" : `Reversed entry ${e.targetId?.slice(0,8)}`}</p>{e.reference && <p className="mt-1 break-words">Reference: {e.reference}</p>}{e.notes && <p className="mt-2 whitespace-pre-wrap break-words text-white/75">{e.notes}</p>}<p className="mt-2 break-words text-xs text-white/45">Recorded {new Date(e.recordedAt).toLocaleString()} by {e.actor}</p>{e.type !== "void" && !reversed && e.credits !== 0 && <button disabled={busy} className="mt-2 text-xs text-[#d6b779] underline" onClick={() => begin("void", e.id)}>Correct this entry</button>}</li>; })}</ol>
