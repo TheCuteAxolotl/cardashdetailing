@@ -157,6 +157,7 @@ export async function notifyBooking(booking: Booking, type: BookingNoticeType, o
     legacyConsent: legacyBookingConsent(booking),
     bookingId: booking.id,
     channels: options.channels, manual: options.manual, actorId: options.actorId, retry: options.retry,
+    alertOnFailure: type === "booking_confirmed",
     stillValid,
     sms: { body: sms },
     email_: {
