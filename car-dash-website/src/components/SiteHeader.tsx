@@ -182,7 +182,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="hidden items-center gap-4 lg:flex">
-            <a href={user ? "/dashboard" : "/login"} className="text-xs font-medium text-black/55 hover:text-black">My bookings</a>
+            <a href={user ? "/dashboard" : "/login"} className="inline-flex items-center gap-1.5 text-xs font-semibold text-black/65 hover:text-black"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4" aria-hidden="true"><circle cx="10" cy="6.75" r="3.25"/><path d="M3.75 16.5c.9-3 3.3-4.5 6.25-4.5s5.35 1.5 6.25 4.5" strokeLinecap="round"/></svg>{user ? "My account" : "Log in"}</a>
             {staff && <a href="/admin/dashboard" className="text-xs font-medium text-black/55 hover:text-black">Staff</a>}
             {owner && <a href="/owner/dashboard" className="text-xs font-medium text-black/55 hover:text-black">Owner</a>}
             <a href="/quote" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-[#d6b779]/60 px-3 text-xs font-semibold text-[#e5c995] hover:border-[#e5c995]">Request a Quote</a>
@@ -199,10 +199,14 @@ export default function SiteHeader() {
         </div>
 
         <div className="border-t border-white/10 bg-neutral-950">
-          <div className="mx-auto flex max-w-[1440px] items-center justify-center gap-2 px-3 sm:justify-between sm:px-8">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-8">
             <span className="hidden text-xs tracking-wide text-neutral-400 sm:block">South Elgin, Illinois · Mobile detailing</span>
             <a href={`tel:${BUSINESS_PHONE}`} aria-label={`Call Car Dash at ${BUSINESS_PHONE_DISPLAY}`} className="inline-flex min-h-11 items-center px-3 text-base font-bold text-[#e5c995] hover:underline">
               {BUSINESS_PHONE_DISPLAY}
+            </a>
+            <a href={user ? "/dashboard" : "/login"} className="inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold text-neutral-100 hover:text-[#e5c995] lg:hidden">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4" aria-hidden="true"><circle cx="10" cy="6.75" r="3.25"/><path d="M3.75 16.5c.9-3 3.3-4.5 6.25-4.5s5.35 1.5 6.25 4.5" strokeLinecap="round"/></svg>
+              {user ? "My account" : "Log in"}
             </a>
           </div>
         </div>
@@ -242,7 +246,7 @@ export default function SiteHeader() {
               <div className="mm-actions">
                 <a href="/#book" className="mm-primary" onClick={() => setMenuOpen(false)}>Book a detail</a>
                 <div className="mm-secondary-row">
-                  <a href={user ? "/dashboard" : "/login"} className="mm-secondary">My bookings</a>
+                  <a href={user ? "/dashboard" : "/login"} className="mm-secondary">{user ? "My account" : "Log in"}</a>
                   {staff && <a href="/admin/dashboard" className="mm-secondary">Staff</a>}
                   {owner && <a href="/owner/dashboard" className="mm-secondary">Owner</a>}
                 </div>

@@ -28,13 +28,25 @@ export default function LoginPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+
+    // Read straight from the form: iPhone and password-manager autofill can
+    // fill the boxes without React noticing, which left the state empty.
+    const form = new FormData(event.currentTarget);
+    const submittedEmail = String(form.get("email") ?? email).trim();
+    const submittedPassword = String(form.get("password") ?? password);
+    setEmail(submittedEmail);
+    setPassword(submittedPassword);
+    if (!submittedEmail || !submittedPassword) {
+      setError("Enter your email and password.");
+      return;
+    }
     setLoading(true);
 
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: submittedEmail, password: submittedPassword }),
       });
 
       const data = await response.json();
@@ -133,8 +145,9 @@ export default function LoginPage() {
                 <label htmlFor="login-email" className="mb-2 block text-sm font-medium text-white/80">Email address</label>
                 <input
                   id="login-email"
+                  name="email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username"
                   inputMode="email"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -151,6 +164,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <input
                     id="login-password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
