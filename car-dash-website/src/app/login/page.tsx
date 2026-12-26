@@ -174,7 +174,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F7F5F2] py-3.5 text-[15px] font-semibold text-[#171411] shadow-[0_12px_30px_rgba(0,0,0,.2)] transition hover:bg-[#EFE8E2] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#d6b779] py-3.5 text-[15px] font-semibold text-[#101010] shadow-[0_12px_30px_rgba(0,0,0,.25)] transition hover:bg-[#e4c587] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading && (
                   <svg viewBox="0 0 24 24" className="h-4 w-4 animate-spin" fill="none" aria-hidden="true">
