@@ -4,7 +4,7 @@ import "./manager.css";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { currentUserIsOwner } from "@/lib/permissions";
 import {
   allocate,
   changeShop,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/shop";
 export const dynamic = "force-dynamic";
 async function owner() {
-  if ((await getCurrentUser())?.role !== "owner") redirect("/login");
+  if (!(await currentUserIsOwner())) redirect("/login");
 }
 class ShopInputError extends Error {}
 async function save(f: FormData) {

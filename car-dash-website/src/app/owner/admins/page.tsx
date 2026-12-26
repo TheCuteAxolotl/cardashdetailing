@@ -44,6 +44,7 @@ export default function StaffAccountsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [canAssignOwner, setCanAssignOwner] = useState(false);
 
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -79,6 +80,7 @@ export default function StaffAccountsPage() {
     if (!rolesResponse.ok) throw new Error(rolePayload.error || "Could not load roles.");
 
     setAccounts(accountPayload.accounts || []);
+    setCanAssignOwner(Boolean(accountPayload.canAssignOwner));
     setRoles(rolePayload.roles || []);
     setCatalog(rolePayload.permissionCatalog || []);
     if (!selectedId && accountPayload.accounts?.[0]) setSelectedId(accountPayload.accounts[0].id);
@@ -278,7 +280,7 @@ export default function StaffAccountsPage() {
                     <button key={account.id} onClick={() => setSelectedId(account.id)} className={`w-full rounded-2xl border p-4 text-left transition ${selectedId === account.id ? "border-white/40 bg-white text-black" : "border-white/[.07] bg-black/20 hover:border-white/20"}`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0"><p className="truncate font-semibold">{account.name}</p><p className={`mt-1 truncate text-xs ${selectedId === account.id ? "text-black/50" : "text-white/35"}`}>{account.email}</p></div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase ${selectedId === account.id ? "bg-black/8 text-black/55" : account.role === "owner" ? "bg-[#6EAEC6]/15 text-[#6EAEC6]" : account.role === "admin" ? "bg-sky-400/10 text-sky-200" : account.staffAccess ? "bg-violet-400/10 text-violet-200" : "bg-white/5 text-white/35"}`}>{account.role === "user" && account.staffAccess ? "staff" : account.role}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase ${selectedId === account.id ? "bg-black/8 text-black/55" : account.role === "owner" ? "bg-[#6EAEC6]/15 text-[#6EAEC6]" : account.role === "admin" ? "bg-sky-400/10 text-sky-200" : account.staffAccess ? "bg-violet-400/10 text-violet-200" : "bg-white/5 text-white/35"}`}>{account.role === "user" && account.staffAccess ? "staff" : account.role === "owner" && !account.protected ? "co-owner" : account.role}</span>
                       </div>
                       {account.customRoles.length > 0 && <p className={`mt-2 text-[10px] ${selectedId === account.id ? "text-black/45" : "text-white/30"}`}>{account.customRoles.map((role) => role.name).join(" · ")}</p>}
                     </button>
@@ -344,7 +346,11 @@ export default function StaffAccountsPage() {
                     <div className="grid gap-4 md:grid-cols-2">
                       <label><span className="mb-2 block text-xs font-semibold uppercase tracking-[.15em] text-white/30">Name</span><input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} disabled={selected.protected && false} /></label>
                       <label><span className="mb-2 block text-xs font-semibold uppercase tracking-[.15em] text-white/30">Email</span><input type="email" className={input} value={editEmail} onChange={(event) => setEditEmail(event.target.value)} disabled={selected.protected} /></label>
-                      <label><span className="mb-2 block text-xs font-semibold uppercase tracking-[.15em] text-white/30">Base account role</span><select className={input} value={editRole} onChange={(event) => setEditRole(event.target.value)} disabled={selected.protected}><option value="user">Customer / standard account</option><option value="admin">Admin</option>{selected.protected && <option value="owner">Owner</option>}</select><span className="mt-2 block text-[11px] leading-5 text-white/25">Admin starts with Staff Guide, Bookings, SMS Inbox, Quote Chats, and Support. Individual access can still be denied below.</span></label>
+                      <label><span className="mb-2 block text-xs font-semibold uppercase tracking-[.15em] text-white/30">Base account role</span><select className={input} value={editRole} onChange={(event) => {
+                        const next = event.target.value;
+                        if (next === "owner" && selected.role !== "owner" && !window.confirm(`Give ${selected.name} full owner access? They will be able to see and change everything you can: bookings, customers, pricing, payments, invoices, staff accounts and website settings. Only you can take it away.`)) return;
+                        setEditRole(next);
+                      }} disabled={selected.protected || (selected.role === "owner" && !canAssignOwner)}><option value="user">Customer / standard account</option><option value="admin">Admin</option>{(selected.protected || canAssignOwner || selected.role === "owner") && <option value="owner">{selected.protected ? "Owner (main)" : "Owner (full access)"}</option>}</select><span className="mt-2 block text-[11px] leading-5 text-white/25">{editRole === "owner" && !selected.protected ? "Owner gets every permission and the full owner dashboard. Only the main owner can give or remove owner access." : "Admin starts with Staff Guide, Bookings, SMS Inbox, Quote Chats, and Support. Individual access can still be denied below."}</span></label>
                       <label><span className="mb-2 block text-xs font-semibold uppercase tracking-[.15em] text-white/30">Reset password</span><input type="password" minLength={8} className={input} value={editPassword} onChange={(event) => setEditPassword(event.target.value)} placeholder="Leave blank to keep current password" disabled={selected.protected} /></label>
                     </div>
 

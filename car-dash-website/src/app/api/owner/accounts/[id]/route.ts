@@ -6,6 +6,10 @@ import { ensureAccessControlSchema } from "@/lib/access-schema";
 import { isStaffPermission, sanitizePermissions } from "@/lib/access-control";
 import { getCurrentAccountFromRequest, getPermissionSnapshotForUser, isOwnerAccount } from "@/lib/permissions";
 
+function isMainOwner(email: string) {
+  return Boolean(OWNER_EMAIL) && email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+}
+
 async function requireOwner(request: NextRequest) {
   const account = await getCurrentAccountFromRequest(request);
   return isOwnerAccount(account) ? account : null;
@@ -13,7 +17,8 @@ async function requireOwner(request: NextRequest) {
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    if (!(await requireOwner(request))) {
+    const actor = await requireOwner(request);
+    if (!actor) {
       return NextResponse.json({ error: "Owner access required" }, { status: 403 });
     }
 
@@ -23,6 +28,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (!existing) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 
     const protectedOwner = existing.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+    const actorIsMainOwner = isMainOwner(actor.email);
+    // Co-owners have full dashboard access, but only the main owner can change
+    // or remove another owner's account.
+    if (!protectedOwner && existing.role === "owner" && !actorIsMainOwner) {
+      return NextResponse.json({ error: "Only the main owner can change another owner's account" }, { status: 403 });
+    }
     const body = await request.json();
 
     const data: { name?: string; email?: string; role?: string; password?: string } = {};
@@ -47,7 +58,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       if (protectedOwner) {
         if (role !== "owner") return NextResponse.json({ error: "The owner role cannot be removed" }, { status: 400 });
       } else {
-        if (!['user', 'admin'].includes(role)) return NextResponse.json({ error: "Role must be user or admin" }, { status: 400 });
+        if (role === "owner" && !actorIsMainOwner) {
+          return NextResponse.json({ error: "Only the main owner can give owner access" }, { status: 403 });
+        }
+        if (!['user', 'admin', 'owner'].includes(role)) return NextResponse.json({ error: "Role must be user, admin or owner" }, { status: 400 });
         data.role = role;
       }
     }
@@ -119,15 +133,19 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    if (!(await requireOwner(request))) {
+    const actor = await requireOwner(request);
+    if (!actor) {
       return NextResponse.json({ error: "Owner access required" }, { status: 403 });
     }
 
     const { id } = await context.params;
-    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, name: true } });
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, name: true, role: true } });
     if (!user) return NextResponse.json({ error: "Account not found" }, { status: 404 });
     if (user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
       return NextResponse.json({ error: "The owner account cannot be deleted" }, { status: 400 });
+    }
+    if (user.role === "owner" && !isMainOwner(actor.email)) {
+      return NextResponse.json({ error: "Only the main owner can delete another owner's account" }, { status: 403 });
     }
 
     await prisma.user.delete({ where: { id } });

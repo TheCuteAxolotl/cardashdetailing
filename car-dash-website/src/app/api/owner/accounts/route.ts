@@ -97,7 +97,9 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({ accounts });
+    // Only the main owner (OWNER_EMAIL) can hand out or take back owner access.
+    const canAssignOwner = Boolean(current && current.email.toLowerCase() === OWNER_EMAIL.toLowerCase());
+    return NextResponse.json({ accounts, canAssignOwner });
   } catch (error) {
     console.error("Load account directory error:", error);
     return NextResponse.json({ error: "Could not load accounts" }, { status: 500 });
