@@ -1,5 +1,5 @@
 import { handleUpload } from "@vercel/blob/client";
-import { getCurrentUser } from "@/lib/auth";
+import { currentUserIsOwner } from "@/lib/permissions";
 
 export async function POST(request: Request) {
   try {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
       request,
       body: await request.json(),
       onBeforeGenerateToken: async (path) => {
-        if ((await getCurrentUser())?.role !== "owner")
+        if (!(await currentUserIsOwner()))
           throw Error("Owner sign-in required.");
         if (!/^merch\/[a-f0-9-]+\.(jpg|png|webp)$/.test(path))
           throw Error("Unsupported product photo.");

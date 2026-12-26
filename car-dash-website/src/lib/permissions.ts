@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthFromRequest } from "@/lib/auth";
+import { getAuthFromRequest, getCurrentUser } from "@/lib/auth";
 import { OWNER_EMAIL } from "@/lib/constants";
 import {
   ADMIN_DEFAULT_PERMISSIONS,
@@ -130,6 +130,15 @@ export async function getCurrentAccountFromRequest(
     permissions: snapshot.permissions,
     customRoles: snapshot.customRoles,
   };
+}
+
+/** Owner check for server pages and handlers without a request object. Reads the role from the database, not the sign-in cookie. */
+export async function currentUserIsOwner() {
+  const token = await getCurrentUser();
+  if (!token) return false;
+  const user = await prisma.user.findUnique({ where: { id: token.id }, select: { email: true, role: true } });
+  if (!user) return false;
+  return user.role === "owner" || (Boolean(OWNER_EMAIL) && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase());
 }
 
 export function isOwnerAccount(account: CurrentAccount | null) {
