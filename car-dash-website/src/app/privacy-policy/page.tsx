@@ -68,7 +68,7 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-xl font-semibold text-white">Service providers</h2>
             <p className="mt-3">
               We may use service providers to host the website, store data, deliver email or SMS communications, process website
-              requests, or provide other infrastructure. These providers may process information only as needed to perform services
+              requests, or provide other infrastructure. When you review an applicable mobile booking, we send the service address to our mapping provider (Google Maps) to estimate travel and calculate the fee. These providers may process information only as needed to perform services
               for Car Dash Detailing and are subject to their own privacy and security obligations.
             </p>
           </section>
@@ -130,3 +130,4 @@ export default function PrivacyPolicyPage() {
     </section>
   );
 }
+
