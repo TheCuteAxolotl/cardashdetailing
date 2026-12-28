@@ -132,7 +132,8 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
   const pending = active.filter(isPending).length;
   const review = active.filter(b => b.fieldWork?.state === "awaiting_review").length;
   const overdue = owner ? tasks.filter(task => !task.completed && task.date < today).length : 0;
-  const attention: Array<{ label: string; count: number; href: string; icon: StudioIconName; tone: string }> = [
+  type Attention = { label: string; count: number; href: string; icon: StudioIconName; tone: string };
+  const attentionAll: Attention[] = [
     { label: pending === 1 ? "booking to confirm" : "bookings to confirm", count: pending, href: bookingsPath, icon: "calendar", tone: "amber" },
     { label: counts["/owner/messages"] === 1 ? "unread text" : "unread texts", count: counts["/owner/messages"] || 0, href: owner ? "/owner/messages" : "/admin/messages", icon: "message", tone: "blue" },
     { label: counts["/owner/quotes"] === 1 ? "quote reply" : "quote replies", count: counts["/owner/quotes"] || 0, href: owner ? "/owner/quotes" : "/admin/quotes", icon: "quote", tone: "blue" },
@@ -140,7 +141,8 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
     { label: counts["/owner/calls"] === 1 ? "missed call" : "missed calls", count: counts["/owner/calls"] || 0, href: "/owner/calls", icon: "phone", tone: "red" },
     { label: overdue === 1 ? "overdue task" : "overdue tasks", count: overdue, href: "/owner/schedule", icon: "clock", tone: "red" },
     { label: counts["/owner/support"] === 1 ? "support reply" : "support replies", count: counts["/owner/support"] || 0, href: owner ? "/owner/support" : "/admin/support", icon: "help", tone: "blue" },
-  ].filter(item => item.count > 0);
+  ];
+  const attention = attentionAll.filter(item => item.count > 0);
 
   const canComplete = (b: EditableBooking) => owner && !recording && /^(confirmed|in progress|started|active)$/.test(status(b));
   async function complete(b: EditableBooking) {
@@ -162,7 +164,8 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
   const who = (b: EditableBooking) => recording ? "Customer" : b.customerName || "Customer";
   const mapsUrl = (address: string) => "https://maps.apple.com/?q=" + encodeURIComponent(address);
 
-  const shortcuts: Array<{ href: string; label: string; icon: StudioIconName; show: boolean }> = [
+  type Shortcut = { href: string; label: string; icon: StudioIconName; show: boolean };
+  const shortcutAll: Shortcut[] = [
     { href: "/owner/crm", label: "Customers", icon: "people", show: owner },
     { href: "/owner/detail-builder", label: "Estimate", icon: "calc", show: owner || permissions.includes("estimateTools") },
     { href: "/owner/invoices", label: "Invoices", icon: "receipt", show: owner || permissions.includes("invoices") },
@@ -171,7 +174,8 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
     { href: "/owner/analytics", label: "Analytics", icon: "chart", show: owner || permissions.includes("analytics") },
     { href: "/owner/services", label: "Services", icon: "sliders", show: owner || permissions.includes("services") },
     { href: "/owner/gallery", label: "Photos", icon: "image", show: owner || permissions.includes("gallery") },
-  ].filter(item => item.show).slice(0, 8);
+  ];
+  const shortcuts = shortcutAll.filter(item => item.show).slice(0, 8);
 
   const dateLine = asDate(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const jobsLeft = todays.filter(b => !isDone(b)).length;

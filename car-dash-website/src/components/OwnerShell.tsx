@@ -159,19 +159,23 @@ export default function OwnerShell({ children, user, permissions = [] }: { child
   const crumb = isHome ? "" : current?.group && current.group !== "Daily" ? current.group : "";
 
   /* Mobile tab bar: four fixed spots plus Create in the middle. */
-  const tabs: Array<{ href?: string; label: string; icon: StudioIconName; count?: number; action?: () => void; active: boolean }> = owner ? [
+  type Tab = { href?: string; label: string; icon: StudioIconName; count?: number; action?: () => void; active: boolean };
+  const staffTabs: Tab[] = [];
+  const tabs: Tab[] = owner ? [
     { href: "/owner/dashboard", label: "Today", icon: "today", active: isHome && !anyOverlay },
     { href: "/owner/schedule", label: "Schedule", icon: "calendar", active: !anyOverlay && ["/owner/schedule", "/owner/bookings", "/owner/jobs", "/owner/inspection"].some(path => isActive(pathname, path)) },
     { label: "Create", icon: "plus", action: () => setCreateOpen(true), active: createOpen },
     { href: "/owner/messages", label: "Inbox", icon: "inbox", count: inboxCount, active: !anyOverlay && INBOX_HREFS.some(path => isActive(pathname, path)) },
     { label: "Menu", icon: "menu", action: () => setDrawerOpen(true), active: drawerOpen },
-  ] : [
-    { href: homeHref, label: "Today", icon: "today", active: isHome && !anyOverlay },
-    ...(permissions.includes("bookings") ? [{ href: "/admin/bookings", label: "Bookings", icon: "list" as StudioIconName, active: !anyOverlay && isActive(pathname, "/admin/bookings") }] : []),
-    ...(permissions.includes("assignedJobs") ? [{ href: "/owner/jobs", label: "Jobs", icon: "wrench" as StudioIconName, active: !anyOverlay && isActive(pathname, "/owner/jobs") }] : []),
-    ...(inboxItem ? [{ href: inboxItem.to, label: "Inbox", icon: "inbox" as StudioIconName, count: inboxCount, active: !anyOverlay && allItems.some(item => item.group === "Inbox" && isActive(pathname, item.to)) }] : []),
-    { label: "Menu", icon: "menu" as StudioIconName, action: () => setDrawerOpen(true), active: drawerOpen },
-  ].slice(0, 5);
+  ] : staffTabs;
+  if (!owner) {
+    staffTabs.push({ href: homeHref, label: "Today", icon: "today", active: isHome && !anyOverlay });
+    if (permissions.includes("bookings")) staffTabs.push({ href: "/admin/bookings", label: "Bookings", icon: "list", active: !anyOverlay && isActive(pathname, "/admin/bookings") });
+    if (permissions.includes("assignedJobs")) staffTabs.push({ href: "/owner/jobs", label: "Jobs", icon: "wrench", active: !anyOverlay && isActive(pathname, "/owner/jobs") });
+    if (inboxItem) staffTabs.push({ href: inboxItem.to, label: "Inbox", icon: "inbox", count: inboxCount, active: !anyOverlay && allItems.some(item => item.group === "Inbox" && isActive(pathname, item.to)) });
+    staffTabs.splice(4);
+    staffTabs.push({ label: "Menu", icon: "menu", action: () => setDrawerOpen(true), active: drawerOpen });
+  }
 
   const navList = (onPick?: () => void) => (
     <div className="sd-nav">
