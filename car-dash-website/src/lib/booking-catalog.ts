@@ -161,7 +161,7 @@ export function resolveOwnerPricing(input: OwnerPricingInput, source: CatalogSou
   return { ok: true, serviceName, servicePrice, addOns, quotedPrice, noteLines };
 }
 
-const PRICE_LINE = /^(Estimated duration minutes|Base service|Add-ons|Add-ons total|Automatic promotion savings|Automatic promotion campaign|Automatic promotion|Discount|Booking total|Pricing|Vehicle type):/;
+const PRICE_LINE = /^(Estimated duration minutes|Base service|Add-ons|Add-ons total|Automatic promotion savings|Automatic promotion campaign|Automatic promotion|Discount|Travel fee|Booking total|Pricing|Vehicle type):/;
 
 /** Swap a booking's saved price lines for new ones, keeping every other note. */
 export function replacePricingNoteLines(notes: string | null | undefined, lines: string[]) {
@@ -201,8 +201,15 @@ export function invoiceItemsForBooking(serviceName: string, notes: string | null
     if (index === 0) return single;
   }
 
+  // Only the server-generated pricing block before the total is authoritative.
+  const priceBlock = text.split(/^Booking total:/m)[0];
+  const travel = Number(priceBlock.match(/^Travel fee:\s*\$([\d.]+)$/m)?.[1]);
+  if (Number.isFinite(travel) && travel > 0 && travel <= 60) {
+    lineItems.push({ id: "travel-fee", description: "Travel fee", quantity: 1, rate: cents(travel) });
+  }
   const subtotal = cents(lineItems.reduce((sum, item) => sum + item.rate, 0));
   const difference = cents(total - subtotal);
   if (difference > 0) lineItems.push({ id: "price-adjustment", description: "Price adjustment", quantity: 1, rate: difference });
   return { lineItems, discountAmount: difference < 0 ? -difference : 0 };
 }
+

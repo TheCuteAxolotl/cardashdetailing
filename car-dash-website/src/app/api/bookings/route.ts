@@ -1,3 +1,5 @@
+import { needsTravelFee } from "@/lib/travel-fee-policy";
+import { verifyTravelFeeQuote } from "@/lib/travel-fee";
 import { CONDITION_TAG_IDS, conditionTagLabels } from "@/lib/booking-conditions";
 import { readTeams } from "@/lib/detailer-teams";
 import { ensureBookingReference } from "@/lib/booking-reference";
@@ -327,7 +329,10 @@ export async function POST(request: NextRequest) {
       }
     }
     const discountAmount = calculateDiscount(subtotal, appliedDiscount, baseTotal);
-    const bookingTotal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+    const travelRequired = needsTravelFee(baseTotal, Boolean(quoteThreadId));
+    const travelFee = travelRequired ? verifyTravelFeeQuote(String(form.get("travelFeeToken") || ""), serviceAddress) : 0;
+    if (travelFee === null) return NextResponse.json({ success: false, code: "TRAVEL_FEE_REFRESH", message: "Please calculate the travel fee for your current service address before submitting." }, { status: 409 });
+    const bookingTotal = Math.max(0, Math.round((subtotal - discountAmount + travelFee) * 100) / 100);
 
     if (Number.isFinite(displayedBookingTotal) && Math.abs(displayedBookingTotal - bookingTotal) > 0.01) {
       return NextResponse.json({ success: false, message: "The booking price changed before submission. Refresh the page to see the current total." }, { status: 409 });
@@ -352,6 +357,7 @@ export async function POST(request: NextRequest) {
       hasAutomaticSale ? `Automatic promotion savings: ${(baseTotal+addOnTotal-subtotal).toFixed(2)}` : "Automatic promotion: None",
       hasAutomaticSale ? `Automatic promotion campaign: ${mainSale?.id || "add-on-promotion"}` : null,
       appliedDiscount ? `Discount: ${appliedDiscount.code} (${describeDiscount(appliedDiscount)}) -$${discountAmount.toFixed(2)}` : "Discount: None",
+      travelRequired ? `Travel fee: $${travelFee.toFixed(2)}` : null,
       `Booking total: $${bookingTotal.toFixed(2)}`,
       `Booking source: ${source}`,
       quoteThreadId ? `Quote ID: ${quoteThreadId}` : null,
@@ -438,4 +444,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Unable to process booking request." }, { status: 400 });
   }
 }
+
 

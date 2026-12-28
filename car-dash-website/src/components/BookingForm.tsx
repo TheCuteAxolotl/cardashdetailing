@@ -30,6 +30,7 @@ import SitePhoto from "@/components/SitePhoto";
 import BookingDatePicker from "@/components/BookingDatePicker";
 import BookingServiceCatalog from "@/components/BookingServiceCatalog";
 import { recommendedServiceMinutes, totalBookingMinutes } from "@/lib/booking-duration";
+import { needsTravelFee } from "@/lib/travel-fee-policy";
 import { formatSavedAddress, type SavedAddress } from "@/lib/account-profile";
 
 
@@ -204,6 +205,8 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [category, setCategory] = useState<PricingKind | "other">("packages");
   const [stepMessage, setStepMessage] = useState("");
+  const [travelQuote, setTravelQuote] = useState<{ address: string; fee: number; token: string; expiresAt: number } | null>(null);
+  const [travelLoading, setTravelLoading] = useState(false);
 
   const set = (key: keyof FormState, value: unknown) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -252,7 +255,10 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   const needsOdorQuote = selectedAddOns.some((item) => item.quoteRequired);
   const hasAutomaticSale = (saleBase != null && baseTotal != null && saleBase < baseTotal) || saleAddOnTotal < addOnTotal;
   const discountAmount = subtotal == null || hasAutomaticSale ? 0 : calculateDiscount(subtotal, appliedDiscount, baseTotal ?? subtotal);
-  const bookingTotal = subtotal == null ? null : Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+  const travelRequired = needsTravelFee(baseTotal, quoteLocked);
+  const currentTravelQuote = travelRequired && travelQuote?.address === form.serviceAddress ? travelQuote : null;
+  const travelFee = currentTravelQuote?.fee ?? 0;
+  const bookingTotal = subtotal == null ? null : Math.max(0, Math.round((subtotal - discountAmount + (step === 0 ? 0 : travelFee)) * 100) / 100);
 
   useEffect(() => {
     if (hasAutomaticSale && appliedDiscount) {
@@ -571,6 +577,14 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
       setMessage("Enter the full address where we should detail your vehicle.");
       return;
     }
+    if (travelRequired && (!currentTravelQuote || currentTravelQuote.expiresAt <= Date.now())) {
+      setTravelQuote(null);
+      setForm(current => ({ ...current, policyAgreed: false }));
+      setStep(1);
+      setStatus("idle");
+      setStepMessage("Please calculate your travel fee again before submitting.");
+      return;
+    }
     if (needsOdorQuote) { setStatus("error"); setMessage("Severe odor restoration needs a custom inspection and quote before booking."); return; }
     if (!form.preferredDate || !form.preferredTime) {
       setStatus("error");
@@ -589,6 +603,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
       body.set("addOns", JSON.stringify(selectedAddOns.map(item => item.id)));
       if (form.smsConsent) body.append("smsDisclosureVersion", SMS_DISCLOSURE_VERSION);
       body.append("displayedBookingTotal", String(bookingTotal));
+      if (currentTravelQuote) body.append("travelFeeToken", currentTravelQuote.token);
       body.append("discountCode", appliedDiscount?.code || "");
       body.append("attachments", JSON.stringify(bookingPhotos));
       if (packageSelection) {
@@ -598,6 +613,14 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
       }
       const response = await fetch("/api/bookings", { method: "POST", body });
       const data = await response.json();
+      if (!response.ok && data.code === "TRAVEL_FEE_REFRESH") {
+        setTravelQuote(null);
+        setForm(current => ({ ...current, policyAgreed: false }));
+        setStep(1);
+        setStatus("idle");
+        setStepMessage(data.message);
+        return;
+      }
       if (!response.ok) throw new Error(data.message || data.error || "Could not submit booking");
       setStatus("success");
       setMessage(data.message || "Booking request submitted.");
@@ -621,11 +644,35 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     form.name.trim() && form.phone.trim() && emailValid && form.serviceAddress.trim() &&
     form.vehicleYear.trim() && form.vehicleMake.trim() && form.vehicleModel.trim()
   );
-  const advance = () => {
+  const advance = async () => {
     setStepMessage("");
     if (step === 0 && !serviceReady) { setStepMessage("Choose a fixed-price detail or an accepted quote first."); return; }
     if (step === 1 && !scheduleReady) { setStepMessage("Choose an available date and start time."); return; }
     if (step === 1 && !detailsReady) { setStepMessage("Fill in your name, phone, valid email, service address, and vehicle details."); return; }
+    if (step === 1 && travelRequired) {
+      if (travelLoading) return;
+      setTravelLoading(true);
+      setTravelQuote(null);
+      const address = form.serviceAddress;
+      try {
+        const response = await fetch("/api/travel-fee", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address }),
+        });
+        const result = await response.json();
+        if (!response.ok || typeof result.fee !== "number" || !Number.isFinite(result.fee) || result.fee < 0 || typeof result.token !== "string" || typeof result.expiresAt !== "number") {
+          throw new Error(result.error || "Unable to calculate travel. Please try again.");
+        }
+        setTravelQuote({ address, fee: result.fee, token: result.token, expiresAt: result.expiresAt });
+      } catch (error) {
+        setStepMessage(error instanceof Error ? error.message : "Unable to calculate travel. Please try again.");
+        return;
+      } finally {
+        setTravelLoading(false);
+      }
+    }
+    setForm(current => ({ ...current, policyAgreed: false }));
     setStep(current => Math.min(2, current + 1) as 0 | 1 | 2);
     window.requestAnimationFrame(() => document.getElementById("car-dash-booking-scroll")?.scrollTo({top:0,behavior:"smooth"}));
   };
@@ -654,6 +701,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
             <p className="font-semibold">{selectedName}</p>
             <p className="mt-2 text-sm text-[#bcb5aa]">{form.preferredDate} · {form.preferredTime}</p>
             <p className="mt-2 text-sm text-[#bcb5aa]">{form.serviceAddress}</p>
+            {currentTravelQuote && <p className="mt-3 text-sm text-[#bcb5aa]">Travel fee: {travelFee === 0 ? "Free" : "$" + travelFee.toFixed(2)}</p>}
             <p className="mt-4 text-2xl font-semibold text-[#e5c995]">{"$" + Number(bookingTotal || 0).toFixed(2)}</p>
           </div>
           <p className="mt-4 text-xs leading-5 text-[#a8a095]">Car Dash will review your request and confirm the appointment details.</p>
@@ -826,7 +874,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
 
         {savedAddresses.length>0&&<label className="mt-4 block text-sm text-[#dbc79f]">
           Choose a saved address
-          <select className={input} value={savedAddresses.some(a=>formatSavedAddress(a)===form.serviceAddress)?form.serviceAddress:""}
+          <select className={input} disabled={travelLoading} value={savedAddresses.some(a=>formatSavedAddress(a)===form.serviceAddress)?form.serviceAddress:""}
             onChange={event=>set("serviceAddress",event.target.value)}>
             <option value="">Enter a different address</option>
             {savedAddresses.map(a=><option key={a.id} value={formatSavedAddress(a)}>{a.label||"Saved address"} — {formatSavedAddress(a)}</option>)}
@@ -834,8 +882,9 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
         </label>}
         <label className="mt-4 block text-sm text-white/55">
           Service address (required)
-          <input name="serviceAddress" autoComplete="street-address" className={input} value={form.serviceAddress} onChange={(event) => set("serviceAddress", event.target.value)} placeholder="Street address, unit, city, state, ZIP code" aria-describedby="service-address-help" required />
+          <input name="serviceAddress" autoComplete="street-address" className={input} disabled={travelLoading} value={form.serviceAddress} onChange={(event) => set("serviceAddress", event.target.value)} placeholder="Street address, unit, city, state, ZIP code" aria-describedby="service-address-help" maxLength={500} required />
           <span id="service-address-help" className="mt-2 block text-xs text-white/45">We come to you. Enter the full address where your vehicle will be detailed.</span>
+          {travelRequired && <span className="mt-2 block text-xs text-white/45">Your travel fee, if applicable, will be calculated when you review your request.</span>}
         </label>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -868,6 +917,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
             {discountedAddOns.map((item) => <div key={item.id} className="flex justify-between text-white/42"><span>{item.name}</span><span>{item.salePrice < item.price && <s className="mr-2 text-white/30">${item.price.toFixed(2)}</s>}+${item.salePrice.toFixed(2)}</span></div>)}
             {hasAutomaticSale && <div className="flex justify-between text-red-300"><span>You save with this promotion</span><span>${(Number(baseTotal) + addOnTotal - Number(subtotal)).toFixed(2)}</span></div>}
             {discountAmount > 0 && <div className="flex justify-between text-green-300"><span>Discount {appliedDiscount?.code ? `(${appliedDiscount.code})` : ""}</span><span>−${discountAmount.toFixed(2)}</span></div>}
+            {travelRequired && <div className="flex justify-between text-white/65"><span>Travel fee</span><span>{currentTravelQuote ? travelFee === 0 ? "Free" : "+$" + travelFee.toFixed(2) : "Not calculated"}</span></div>}
             <div className="mt-3 flex items-end justify-between border-t border-white/10 pt-4"><div><p className="text-[10px] uppercase tracking-[.18em] text-white/28">Total</p><p className="mt-1 text-xs text-white/32">We’ll double-check this when you submit</p></div><p className="text-3xl font-semibold">${Number(bookingTotal || 0).toFixed(2)}</p></div>
           </div>
         </section>
@@ -882,10 +932,10 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
 
 
           </div>}
-          {stepMessage && <p role="alert" className="rounded-xl border border-amber-300/30 bg-amber-900/20 p-3 text-sm text-amber-100">{stepMessage}</p>}
+          {stepMessage && <p role="alert" className="rounded-xl border border-amber-300/30 bg-amber-900/20 p-3 text-sm text-amber-100">{stepMessage}{step === 1 && travelRequired && <> <a className="underline" href="/quote">Request a quote</a></>}</p>}
           {status === "error" && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-900/20 p-4 text-sm text-red-100">{message}</p>}
           <nav aria-label="Booking step navigation" className="sticky bottom-0 z-20 -mx-4 mt-6 flex items-center gap-3 border-t border-white/15 bg-[#161616]/95 px-4 py-4 shadow-[0_-12px_35px_#101010cc] backdrop-blur-xl sm:-mx-8 sm:px-8">
-            {step > 0 && <button type="button" onClick={previous} disabled={status === "submitting"} className="rounded-xl border border-white/20 px-5 py-3.5 text-sm font-semibold">Back</button>}
+            {step > 0 && <button type="button" onClick={previous} disabled={status === "submitting" || travelLoading} className="rounded-xl border border-white/20 px-5 py-3.5 text-sm font-semibold">Back</button>}
             {step === 0 && serviceReady && (
               <div className="min-w-0 text-sm" aria-live="polite">
                 <p className="text-white/55">{1 + selectedAddOns.length} selected</p>
@@ -893,12 +943,12 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
               </div>
             )}
             {step < 2 ? (
-              <button type="button" onClick={advance} disabled={status === "submitting" || (step === 0 && !serviceReady) || (step === 1 && !scheduleReady) || (step === 1 && !detailsReady)}
+              <button type="button" onClick={advance} disabled={travelLoading || status === "submitting" || (step === 0 && !serviceReady) || (step === 1 && !scheduleReady) || (step === 1 && !detailsReady)}
                 className="ml-auto flex-1 rounded-xl bg-[#d6b779] px-5 py-3.5 text-sm font-bold text-[#171717] hover:bg-[#e8cf9e] disabled:cursor-not-allowed disabled:opacity-40 sm:max-w-[245px]">
-                {step === 0 ? "Plan your visit" : "Review request"}
+                {travelLoading ? "Calculating travel…" : step === 0 ? "Plan your visit" : "Review request"}
               </button>
             ) : (
-              <button type="submit" disabled={status === "submitting" || !form.policyAgreed || !serviceReady || !scheduleReady || !detailsReady}
+              <button type="submit" disabled={status === "submitting" || !form.policyAgreed || !serviceReady || !scheduleReady || !detailsReady || (travelRequired && !currentTravelQuote)}
                 className="ml-auto flex-1 rounded-xl bg-[#d6b779] px-5 py-3.5 text-sm font-bold text-[#171717] hover:bg-[#e8cf9e] disabled:cursor-not-allowed disabled:opacity-40 sm:max-w-[245px]">
                 {status === "submitting" ? "Sending request…" : "Send booking request · $" + Number(bookingTotal || 0).toFixed(2)}
               </button>
@@ -909,3 +959,4 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
     </form>
   );
 }
+
