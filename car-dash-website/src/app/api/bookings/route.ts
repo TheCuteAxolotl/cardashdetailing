@@ -1,4 +1,4 @@
-import { needsTravelFee } from "@/lib/travel-fee-policy";
+import { needsTravelFee, TRAVEL_FEES_ENABLED } from "@/lib/travel-fee-policy";
 import { verifyTravelFeeQuote } from "@/lib/travel-fee";
 import { CONDITION_TAG_IDS, conditionTagLabels } from "@/lib/booking-conditions";
 import { readTeams } from "@/lib/detailer-teams";
@@ -329,7 +329,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const discountAmount = calculateDiscount(subtotal, appliedDiscount, baseTotal);
-    const travelRequired = needsTravelFee(baseTotal, Boolean(quoteThreadId));
+    const travelRequired = TRAVEL_FEES_ENABLED && needsTravelFee(baseTotal, Boolean(quoteThreadId));
     const travelFee = travelRequired ? verifyTravelFeeQuote(String(form.get("travelFeeToken") || ""), serviceAddress) : 0;
     if (travelFee === null) return NextResponse.json({ success: false, code: "TRAVEL_FEE_REFRESH", message: "Please calculate the travel fee for your current service address before submitting." }, { status: 409 });
     const bookingTotal = Math.max(0, Math.round((subtotal - discountAmount + travelFee) * 100) / 100);

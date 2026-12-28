@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, hashVisitor } from "@/lib/support-security";
-import { createTravelFeeQuote, drivingSeconds, normalizeTravelAddress, TRAVEL_FEE_UNAVAILABLE } from "@/lib/travel-fee";
+import { createTravelFeeQuote, drivingSeconds, normalizeTravelAddress, TRAVEL_FEE_UNAVAILABLE, TravelRoutingError } from "@/lib/travel-fee";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,9 +33,9 @@ export async function POST(request: NextRequest) {
     if (!/^\d{1,7}\s+\S/.test(address) || address.length < 10) return NextResponse.json({ error: "Enter your full street address, city and state." }, { status: 400, headers });
     const seconds = await drivingSeconds(address);
     return NextResponse.json(createTravelFeeQuote(address, seconds), { headers });
-  } catch {
+  } catch (error) {
     // Never log provider error bodies, request URLs, credentials, or the dispatch address.
-    console.warn("Travel fee lookup unavailable");
+    console.warn("Travel fee lookup unavailable:", error instanceof TravelRoutingError ? error.code : "unexpected-error");
     return NextResponse.json({ error: TRAVEL_FEE_UNAVAILABLE }, { status: 503, headers });
   }
 }

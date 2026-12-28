@@ -30,7 +30,7 @@ import SitePhoto from "@/components/SitePhoto";
 import BookingDatePicker from "@/components/BookingDatePicker";
 import BookingServiceCatalog from "@/components/BookingServiceCatalog";
 import { recommendedServiceMinutes, totalBookingMinutes } from "@/lib/booking-duration";
-import { needsTravelFee } from "@/lib/travel-fee-policy";
+import { needsTravelFee, TRAVEL_FEES_ENABLED } from "@/lib/travel-fee-policy";
 import { formatSavedAddress, type SavedAddress } from "@/lib/account-profile";
 
 
@@ -255,7 +255,7 @@ export default function BookingForm({ prefill, onClose, initialSiteContent, book
   const needsOdorQuote = selectedAddOns.some((item) => item.quoteRequired);
   const hasAutomaticSale = (saleBase != null && baseTotal != null && saleBase < baseTotal) || saleAddOnTotal < addOnTotal;
   const discountAmount = subtotal == null || hasAutomaticSale ? 0 : calculateDiscount(subtotal, appliedDiscount, baseTotal ?? subtotal);
-  const travelRequired = needsTravelFee(baseTotal, quoteLocked);
+  const travelRequired = TRAVEL_FEES_ENABLED && needsTravelFee(baseTotal, quoteLocked);
   const currentTravelQuote = travelRequired && travelQuote?.address === form.serviceAddress ? travelQuote : null;
   const travelFee = currentTravelQuote?.fee ?? 0;
   const bookingTotal = subtotal == null ? null : Math.max(0, Math.round((subtotal - discountAmount + (step === 0 ? 0 : travelFee)) * 100) / 100);
