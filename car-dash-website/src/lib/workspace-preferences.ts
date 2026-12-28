@@ -1,6 +1,7 @@
 import { ADMIN_DEFAULT_PERMISSIONS } from "./access-control";
 
 export const appearances = [
+  { id: "studio", label: "Studio (default)", colors: ["#0b0c0e", "#1a1c20", "#8aa8ff"] },
   { id: "light", label: "Light", colors: ["#f7f6f2", "#ffffff", "#875f13"] },
   { id: "dark", label: "Car Dash Gold", colors: ["#131312", "#282723", "#d6b779"] },
   { id: "midnight", label: "Midnight Blue", colors: ["#080d1b", "#101f38", "#82ceff"] },
@@ -8,7 +9,7 @@ export const appearances = [
   { id: "amethyst", label: "Amethyst", colors: ["#151020", "#282035", "#cfafff"] },
   { id: "rose", label: "Dusty Rose", colors: ["#20131b", "#35222e", "#f5afca"] },
   { id: "graphite", label: "Graphite", colors: ["#141414", "#2a2a2a", "#f4f4f4"] },
-  { id: "glass", label: "Frosted glass (default)", colors: ["#1b2230", "#3a4658", "#a9cfff"] },
+  { id: "glass", label: "Frosted glass", colors: ["#1b2230", "#3a4658", "#a9cfff"] },
 ] as const;
 export type Appearance = typeof appearances[number]["id"];
 export type WorkspaceAccount = { id: string; role?: string | null };
@@ -19,8 +20,8 @@ function read(id: string, setting: string) {
 }
 
 // Theme choices are stored under a new key so every workspace starts on the
-// Frosted glass look once; picking another theme in Settings still sticks.
-const storageSetting = (setting: string) => setting === "appearance" ? "theme-glass" : setting;
+// Studio look once; picking another theme in Settings still sticks.
+const storageSetting = (setting: string) => setting === "appearance" ? "theme-studio" : setting;
 
 export function savePreference(id: string, setting: "appearance" | "view", value: string) {
   localStorage.setItem(`car-dash:${id}:${storageSetting(setting)}`, value);
@@ -28,7 +29,7 @@ export function savePreference(id: string, setting: "appearance" | "view", value
 
 export function appearanceFor(id: string): Appearance {
   const saved = read(id, storageSetting("appearance"));
-  return appearances.find(theme => theme.id === saved)?.id ?? "glass";
+  return appearances.find(theme => theme.id === saved)?.id ?? "studio";
 }
 
 export function employeePreview(user: WorkspaceAccount) {
