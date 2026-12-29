@@ -4,7 +4,7 @@ import { useState } from "react";
 import MediaLightbox, { MediaVisual } from "@/components/MediaLightbox";
 import type { MediaItem } from "@/lib/media";
 
-export default function PackageMediaEvidence({ packageMedia, features }: { packageMedia: MediaItem[]; features: string[] }) {
+export default function PackageMediaEvidence({ packageMedia, features, starBullets = false }: { packageMedia: MediaItem[]; features: string[]; starBullets?: boolean }) {
   const [lightboxItems, setLightboxItems] = useState<MediaItem[]>([]);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -38,7 +38,7 @@ export default function PackageMediaEvidence({ packageMedia, features }: { packa
         <ul className="mt-3 space-y-2 pb-1 text-sm leading-5 text-black/48">
           {features.map((feature, index) => (
             <li key={`${index}-${feature}`} className="flex min-h-8 items-center gap-2">
-              <span className="text-[#6EAEC6]">✓</span>
+              <span className={starBullets ? "shrink-0 text-[#b58c36]" : "text-[#6EAEC6]"} aria-hidden="true">{starBullets ? "★" : "✓"}</span>
               <span>{feature}</span>
             </li>
           ))}

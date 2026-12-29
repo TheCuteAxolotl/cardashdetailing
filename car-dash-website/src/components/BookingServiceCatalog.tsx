@@ -28,18 +28,18 @@ const kinds = [
  * package inclusions match; otherwise show the owner's live feature list. */
 const premiumHighlights: Record<string, string[]> = {
   "packages:essential": [
-    "Meticulous interior vacuuming & surface detailing",
-    "Gentle hand wash, wheel & tire care",
-    "Crystal-clear glass & gloss-enhancing finish",
+    "Thorough vacuuming, surface cleaning & interior protection",
+    "Safe hand wash, wheel & tire care",
+    "Ceramic sealant or wax for exterior protection",
   ],
   "packages:complete": [
-    "Everything included in the Essential Detail",
-    "Targeted steam cleaning & spot carpet/seat extraction",
-    "Light stain treatment & protective exterior finish",
+    "Complete blowout, two-stage vacuuming & interior UV protection",
+    "Targeted shampooing, steam & spot extraction (not complete extraction)",
+    "Two-stage exterior wash & ceramic sealant or wax",
   ],
   "packages:signature": [
-    "Everything included in the Full Detail",
     "Full carpet and fabric seat shampoo & extraction; extensive steam",
+    "Interior surface & UV protection",
     "Iron & clay decontamination, one-step polish & premium ceramic sealant",
   ],
   "interior:interior-refresh": [
@@ -115,14 +115,15 @@ export default function BookingServiceCatalog({
         })}
       </div>
     ) : (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {configs[category].packages.map(pkg => {
           const id = "package:" + category + ":" + pkg.id;
           const checked = selected === id;
           const price = Number(pkg.prices[vehicleClass] || 0);
           const highlights = includedHighlights(category, pkg);
-          return <button key={id} type="button" onClick={() => onSelect(id)} aria-pressed={checked}
-            className={"group overflow-hidden rounded-2xl border text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d6b779] " +
+          return <div key={id} className="flex min-w-0 flex-col gap-2">
+          <button type="button" onClick={() => onSelect(id)} aria-pressed={checked}
+            className={"group flex-1 overflow-hidden rounded-2xl border text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d6b779] " +
               (checked ? "border-[#d6b779] bg-[#302b21] ring-1 ring-[#d6b779]/30" : "border-white/15 bg-[#212121] hover:border-[#d6b779]/60")}>
             <div className="relative aspect-[16/9] overflow-hidden bg-[#272624]">
               <SitePhoto category={(category === "packages" ? "pricing-car-packages-pkg-" : "pricing-" + category + "-pkg-") + pkg.id}
@@ -153,7 +154,21 @@ export default function BookingServiceCatalog({
                 <strong className="text-base tabular-nums text-[#e5c995]">{"$" + price.toFixed(0)}</strong>
               </div>
             </div>
-          </button>;
+          </button>
+          {category === "packages" && pkg.features.length > 0 && (
+            <details className="rounded-xl border border-white/15 bg-[#222] px-3 py-2 text-[#e4ded4]">
+              <summary className="cursor-pointer text-xs font-semibold text-[#e5c995]">View all {pkg.name} inclusions</summary>
+              <ul className="mt-3 space-y-2">
+                {pkg.features.map((feature, index) => (
+                  <li key={index} className="flex items-start gap-2 text-xs leading-5">
+                    <span className="shrink-0 text-[#e5c995]" aria-hidden="true">★</span>
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          </div>;
         })}
       </div>
     )}

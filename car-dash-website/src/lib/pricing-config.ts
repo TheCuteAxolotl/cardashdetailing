@@ -14,6 +14,7 @@ export type PricingPackage = {
 
 export type PricingPageConfig = {
   interiorSpecialtyRevision?: number;
+  fullCarInclusionsRevision?: number;
   eyebrow: string;
   title: string;
   body: string;
@@ -32,6 +33,7 @@ export const VEHICLE_LABELS: Record<VehicleClass, string> = {
 export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior", PricingPageConfig> = {
   packages: {
     interiorSpecialtyRevision: 1,
+    fullCarInclusionsRevision: 1,
     eyebrow: "Car Detailing Packages",
     title: "Pick the detail that fits your car.",
     body: "Choose your vehicle size, compare what’s included, and pick the level your car actually needs.",
@@ -41,70 +43,112 @@ export const DEFAULT_PRICING_PAGES: Record<"packages" | "exterior" | "interior",
         id: "essential",
         tier: "Essential",
         name: "Essential Detail",
-        description: "Inside and out for cars that are already kept up: a full vacuum, wiped-down surfaces and glass, then a foam and hand wash with a gloss finish.",
+        description: "A thorough inside-and-out detail for maintained vehicles, with interior surface protection, a safe hand wash and ceramic sealant or wax. Interior UV protection and shampooing/extraction are not included.",
         ctaLabel: "Book Essential Detail",
         prices: { coupe: 149, sedan: 179, truckSuv: 199 },
         features: [
-          "Full interior vacuum",
-          "Seats, dash, console, door panels and cup holders cleaned",
-          "Cracks and crevices cleaned",
-          "Floor mats cleaned",
-          "Interior and exterior glass",
-          "Pre-rinse and foam wash",
-          "Hand contact wash",
-          "Wheels and tires cleaned",
+          "Thorough interior vacuuming",
+          "Seat surface cleaning",
+          "Dashboard and center console cleaning",
+          "Door panel, door pocket and cupholder cleaning",
+          "Cracks and crevices cleaning",
+          "Floor mat cleaning",
+          "Interior window and mirror cleaning",
+          "Interior surface protection with a factory-matte finish on compatible surfaces",
+          "Pre-rinse and foam pre-wash",
+          "Safe hand contact wash",
+          "Wheel and tire cleaning",
+          "Exterior window cleaning",
+          "Microfiber hand drying",
           "Tire dressing",
-          "Hand dry and exterior finishing gloss",
+          "Ceramic sealant or wax application",
+          "Gloss and hydrophobic protection",
         ],
       },
       {
         id: "complete",
         tier: "Full Detail",
         name: "Full Detail",
-        description: "For everyday buildup: targeted steam cleaning, spot shampooing and extraction, light stain treatment, and a two-stage exterior wash with spray protection.",
+        description: "For everyday buildup: complete blowout, two-stage vacuuming, targeted shampooing, steam cleaning and spot extraction (not complete extraction), interior UV protection, and a two-stage exterior wash with ceramic sealant or wax.",
         badge: "Most Popular",
         featured: true,
         ctaLabel: "Book Full Detail",
         prices: { coupe: 239, sedan: 269, truckSuv: 299 },
         features: [
-          "Everything in Essential",
-          "Thorough interior vacuum and deeper crevice work",
-          "Seats and under-seat areas detailed",
-          "Dashboard, console, cup holders and door pockets detailed",
-          "Carpet and floor mats deep cleaned",
-          "Light stain treatment",
+          "Complete compressed air blowout",
+          "Two-stage vacuuming",
+          "Targeted fabric seat shampooing",
+          "Targeted carpet shampooing and deep floor mat cleaning",
           "Targeted steam cleaning on compatible surfaces",
-          "Spot carpet and fabric seat shampooing and extraction",
-          "Leather deep cleaning and compatible interior UV protection",
-          "Air vents detailed",
+          "Spot extraction of carpets and fabric seats (not complete extraction)",
+          "Light stain treatment",
+          "Leather deep cleaning",
+          "Dashboard, center console, cupholders and door pockets detailed",
+          "Door panel cleaning",
+          "Air vent detailing",
+          "Deep cracks and crevices cleaning",
+          "Seats and under-seat areas detailed",
           "Trunk or cargo area vacuumed",
           "Moderate crumbs and kid mess cleaned",
           "Light sticker or adhesive removal when possible",
-          "Two-stage foam and contact wash",
-          "Bug removal, spray protection and gloss finish",
+          "Interior surface disinfection on compatible surfaces",
+          "Interior window and mirror cleaning",
+          "Interior surface protection with a factory-matte finish on compatible surfaces",
+          "Interior UV protection on compatible surfaces",
+          "Two-stage foam pre-wash",
+          "Safe hand contact wash",
+          "Wheel and tire deep cleaning",
+          "Bug removal",
+          "Exterior window cleaning",
+          "Microfiber hand drying",
+          "Tire dressing",
+          "Ceramic sealant or wax application",
+          "Gloss and hydrophobic protection",
         ],
       },
       {
         id: "signature",
         tier: "Signature",
         name: "Signature Detail",
-        description: "Our most complete detail: comprehensive interior shampooing and extraction, steam cleaning, odor-source cleaning, and exterior paint enhancement with ceramic sealant.",
+        description: "Our most complete detail: full carpet and fabric seat shampooing and extraction where suitable, extensive steam cleaning, interior UV protection, exterior decontamination, one-step polishing and premium ceramic sealant.",
         ctaLabel: "Book Signature Detail",
         prices: { coupe: 499, sedan: 549, truckSuv: 599 },
         features: [
-          "Everything in Full Detail",
-          "Extensive steam cleaning on compatible surfaces",
-          "Full carpet shampoo and extraction",
+          "Complete compressed air blowout",
+          "Two-stage vacuuming",
           "Full fabric seat shampoo and extraction where suitable",
+          "Full carpet shampoo and extraction where suitable",
+          "Extensive steam cleaning on compatible surfaces",
           "Moderate stain treatment and odor-source cleaning",
-          "Leather cleaning and protection",
-          "Iron decontamination",
-          "Clay-bar treatment",
-          "One-step machine paint enhancement",
-          "Gloss and clarity enhancement",
+          "Leather deep cleaning and protection",
+          "Dashboard, center console, cupholders and door pockets deep cleaned",
+          "Door panel deep cleaning",
+          "Air vent detailing",
+          "Deep cracks and crevices cleaning",
+          "Floor mat deep cleaning",
+          "Seats and under-seat areas detailed",
+          "Trunk or cargo area cleaned",
+          "Moderate crumbs and kid mess cleaned",
+          "Light sticker or adhesive removal when possible",
+          "Interior surface disinfection on compatible surfaces",
+          "Interior window and mirror cleaning",
+          "Interior surface protection with a factory-matte finish on compatible surfaces",
+          "Interior UV protection on compatible surfaces",
+          "Two-stage foam pre-wash",
+          "Safe hand contact wash",
+          "Wheel and tire deep cleaning",
+          "Bug removal",
+          "Chemical iron decontamination",
+          "Clay bar treatment",
+          "One-step machine polishing (paint enhancement)",
           "Light swirl, haze and oxidation reduction",
+          "Paint gloss and clarity enhancement",
           "Panel wipe and final paint inspection",
-          "Premium ceramic sealant protection",
+          "Exterior window cleaning",
+          "Microfiber hand drying",
+          "Tire dressing",
+          "Premium ceramic sealant application",
+          "Gloss and hydrophobic protection",
         ],
       },
     ],
@@ -232,15 +276,28 @@ export function parsePricingConfig(value: string | null | undefined, fallback: P
     const parsed = JSON.parse(value || "") as PricingPageConfig;
     if (!parsed || !Array.isArray(parsed.packages)) return fallback;
     if (shouldMigrateLegacyPackageMenu(parsed, fallback)) return DEFAULT_PRICING_PAGES.packages;
+    let config = parsed;
     if (fallback.interiorSpecialtyRevision === 1 && parsed.interiorSpecialtyRevision !== 1) {
       // Upgrade the agreed standard menu once; retain custom packages and other settings.
       const updated = parsed.packages.map(pkg => {
         const standard = fallback.packages.find(item => item.id === pkg.id);
         return standard ? { ...pkg, prices: standard.prices, features: standard.features, description: standard.description } : pkg;
       });
-      return { ...parsed, interiorSpecialtyRevision: 1, priceNote: fallback.priceNote, packages: updated };
+      config = { ...parsed, interiorSpecialtyRevision: 1, priceNote: fallback.priceNote, packages: updated };
     }
-    return parsed;
+    if (fallback.fullCarInclusionsRevision === 1 && config.fullCarInclusionsRevision !== 1) {
+      // Apply approved inclusions to the three standard full-car packages once.
+      // Preserve current prices, custom packages, and other owner-controlled fields.
+      config = {
+        ...config,
+        fullCarInclusionsRevision: 1,
+        packages: config.packages.map(pkg => {
+          const standard = fallback.packages.find(item => item.id === pkg.id);
+          return standard ? { ...pkg, features: standard.features, description: standard.description } : pkg;
+        }),
+      };
+    }
+    return config;
   } catch {
     return fallback;
   }

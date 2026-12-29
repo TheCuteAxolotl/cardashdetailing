@@ -125,7 +125,7 @@ export default function HomeExperience({
               ["Deep carpet & upholstery shampooing", "Target embedded dirt and buildup in carpets, mats and fabric seats with deep shampooing and extraction where appropriate."],
               ["Heavy stain extraction", "Focused treatment for stubborn spills, stains and heavily soiled areas, tailored to the material and condition."],
               ["Pet hair & odor removal", "Detailed pet hair removal and odor-focused cleaning that addresses the source of unpleasant smells."],
-              ["Exterior hand wash & wax", "A careful, paint-safe wash and protective wax finish included with every exterior detailing package, at no extra charge."],
+              ["Exterior hand wash & protection", "A careful, paint-safe wash and ceramic sealant or wax protection included with every combined detail, at no extra charge."],
             ].map(([title, body]) => (
               <div key={title} className="border border-black/[.09] bg-[#f5f4f1] p-5 sm:p-6">
                 <h3 className="text-lg font-semibold tracking-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-black/60">{body}</p>
@@ -184,7 +184,7 @@ export default function HomeExperience({
           {[
             ["01", "Fully self-sufficient", "Our own water tank and generator. No hose or outlet needed."],
             ["02", "Transparent pricing", "Prices are on the site before you book. Custom work gets an exact quote first."],
-            ["03", "Paint-safe methods", "Foam pre-wash, careful hand washing and included wax matched to your paint."],
+            ["03", "Paint-safe methods", "Foam pre-wash, careful hand washing and included ceramic sealant or wax matched to your paint."],
             ["04", "Protection that lasts", "Ceramic coatings, plus a $60 monthly plan to keep them performing."],
           ].map(([number, title, body]) => (
             <div key={number} className="home-proof-card min-h-[148px] p-5 sm:p-6 lg:p-7">
@@ -204,7 +204,7 @@ export default function HomeExperience({
         <div className={styles.serviceGrid} data-stagger>
           {[
             { number: "01", title: "Clean down to the seat rails.", label: "Interior detailing", href: "/interior-detailing", image: "pricing-interior-hero", fallback: "home-showcase-secondary", text: "Deep carpet and upholstery shampooing, heavy stain extraction, pet hair and odor removal, plus detailed care of vents, cupholders and crevices when needed." },
-            { number: "02", title: "Washed the safe way.", label: "Exterior detailing", href: "/exterior-detailing", image: "pricing-exterior-hero", fallback: "home-showcase-primary", text: "Paint-safe foam pre-wash, careful hand washing, wheels, glass and trim. Wax is included with every exterior detailing package, with advanced decontamination and protection on deeper levels." },
+            { number: "02", title: "Washed the safe way.", label: "Exterior detailing", href: "/exterior-detailing", image: "pricing-exterior-hero", fallback: "home-showcase-primary", text: "Paint-safe foam pre-wash, careful hand washing, wheels, glass and trim. Ceramic sealant or wax is included with every combined detail, with advanced decontamination and protection on deeper levels." },
             { number: "03", title: "Protection measured in years.", label: "Ceramic coatings", href: "/ceramic-coatings", image: "ceramic-coatings-hero", fallback: "hero", text: "GYEON, Gtechniq and Ethos coatings rated for up to 3, 5 or 10 years, installed after full decontamination and paint prep. Durability depends on care." },
           ].map((service) => (
             <a key={service.number} href={service.href} className={styles.serviceCard}>

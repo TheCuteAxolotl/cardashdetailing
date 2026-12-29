@@ -3,7 +3,7 @@ export type PackageGuideKind = "packages" | "exterior" | "interior";
 const COPY: Record<PackageGuideKind, Record<string, string>> = {
   packages: {
     essential: "Best when the vehicle is already maintained and mainly has light dust, crumbs, fingerprints, and normal road grime.",
-    complete: "Best when dirt has built up inside and out, the cabin needs a more detailed clean, or the paint needs decontamination and fresh protection.",
+    complete: "Best when dirt has built up inside and out, the cabin needs spot shampooing and extraction, or the paint needs a careful wash and fresh protection.",
     signature: "Best when the car needs a full detail and the paint also looks dull, hazy, or lightly swirled and you want more gloss and clarity.",
   },
   exterior: {
