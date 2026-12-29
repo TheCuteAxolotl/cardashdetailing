@@ -148,7 +148,7 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
   async function complete(b: EditableBooking) {
     if (!canComplete(b) || busy.current) return;
     if (b.fieldWork && b.fieldWork.state !== "approved") return;
-    if (!window.confirm("Mark this appointment complete? This may send the usual service-completed notification. Payment status will not change.")) return;
+    if (!window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nMark this appointment complete? This may send the usual service-completed notification. Payment status will not change.")) return;
     busy.current = true; setCompleting(b.id); setCompleteError(null);
     try {
       const response = await fetch("/api/bookings/" + encodeURIComponent(b.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "completed" }) });

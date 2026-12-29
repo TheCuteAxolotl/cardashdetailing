@@ -322,6 +322,7 @@ export default function OwnerBookings() {
   }, [loading, bookings]);
 
   const updateStatus = async (id: string, status: string) => {
+    if (status === "completed" && !window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nA completion notice may be sent to the customer.")) return;
     setMessage("");
     const response = await fetch(`/api/bookings/${id}`, {
       method: "PUT",
