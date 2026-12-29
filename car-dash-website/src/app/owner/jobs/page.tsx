@@ -215,6 +215,7 @@ export default function JobsPage() {
   }
   function act(action: string) {
     if (!job) return;
+    if (action === "submit" && !window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nFinish this job and submit it for owner review?")) return;
     return perform(
       () =>
         request(
