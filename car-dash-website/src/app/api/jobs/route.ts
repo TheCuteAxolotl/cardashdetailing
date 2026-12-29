@@ -1,3 +1,4 @@
+import { keyReturnRequired, KEY_RETURN_ERROR } from "@/lib/key-return-policy";
 import { bookingServiceAddress } from "@/lib/booking-owner-details";
 import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { NextRequest, NextResponse } from "next/server";
@@ -192,6 +193,9 @@ export async function PATCH(req: NextRequest) {
           "Work is blocked while the booking is cancelled or awaiting confirmation.",
         );
       const action = String(b.action || "");
+      if (keyReturnRequired(["submit", "approve"].includes(action), b.keyReturnConfirmed)) {
+        throw new JobError(KEY_RETURN_ERROR, 409);
+      }
       if (owner && ["manage","save"].includes(action) && typeof b.teamId === "string") {
         if (b.teamId && !(await readTeams(tx)).teams.some(t => t.id === b.teamId)) throw new JobError("Choose an existing team.");
         job.data.teamId = b.teamId;

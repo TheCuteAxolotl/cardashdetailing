@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { JOB_CHECKS, type JobData, type JobState } from "@/lib/job-workflow";
@@ -53,11 +54,12 @@ export default function InspectionPage(){
  async function review(action:"approve"|"return"){
    if(!job)return;
    if(action==="approve"&&!canApprove){setError("The job needs every required checklist item and photo before approval.");return;}
+   if(action==="approve" && !(await confirmCustomerKeys("Approve the final inspection and handoff?"))) return;
    if(action==="return"&&!feedback.trim()){setError("Explain what needs a touch-up before returning this job.");return;}
    setBusy(true);setError("");setNotice("");
    try{
      const r=await fetch("/api/jobs",{method:"PATCH",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({id:job.id,version:job.version,action,feedback})});
+      body:JSON.stringify({id:job.id,version:job.version,action,feedback,keyReturnConfirmed:action==="approve"})});
      const json=await r.json().catch(()=>({}));
      if(!r.ok)throw Error(json.error||"Could not update inspection.");
      setNotice(action==="approve"?"Final inspection approved and recorded.":"Job returned for touch-up with your notes.");

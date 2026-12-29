@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import BookingDetailsEditor, { type EditableBooking } from "./BookingDetailsEditor";
@@ -59,11 +60,11 @@ export default function WorkboardHome({owner,light,recording,permissions,onMore}
   async function completeBooking(j:EditableBooking){
     if(!canComplete(j)||completingRef.current)return;
     if(j.fieldWork&&j.fieldWork.state!=="approved")return;
-    if(!window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nMark this appointment complete? This may send the usual service-completed notification. Payment status will not change."))return;
+    if (!(await confirmCustomerKeys("Mark this appointment complete? A completion notice may be sent to the customer. Payment status will not change."))) return;
     completingRef.current=true;setCompleting(j.id);setCompletionError(null);
     try{
       const response=await fetch("/api/bookings/"+encodeURIComponent(j.id),{
-        method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:"completed"})
+        method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({ status: "completed", keyReturnConfirmed: true })
       });
       const result=await response.json().catch(()=>null);
       if(!response.ok)throw Error(result?.error||"Could not mark this appointment complete.");
