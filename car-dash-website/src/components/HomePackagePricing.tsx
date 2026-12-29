@@ -67,7 +67,8 @@ export default function HomePackagePricing({ config, mediaItems = [], promotions
 
             <PackageMediaEvidence
               packageMedia={mediaItems.filter((item) => item.category === `pricing-car-packages-pkg-${pkg.id}`)}
-              features={pkg.features.some((feature) => /wax/i.test(feature)) ? pkg.features : [...pkg.features, "Protective wax finish included"]}
+              features={pkg.features}
+              starBullets
             />
           </article>
         ))}
