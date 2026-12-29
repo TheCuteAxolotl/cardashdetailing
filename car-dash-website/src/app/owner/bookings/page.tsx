@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 
 
 import NotifyCustomerDialog from "@/components/NotifyCustomerDialog";
@@ -322,12 +323,12 @@ export default function OwnerBookings() {
   }, [loading, bookings]);
 
   const updateStatus = async (id: string, status: string) => {
-    if (status === "completed" && !window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nA completion notice may be sent to the customer.")) return;
+    if (status === "completed" && !(await confirmCustomerKeys("Mark this appointment complete? A completion notice may be sent to the customer."))) return;
     setMessage("");
     const response = await fetch(`/api/bookings/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, keyReturnConfirmed: status === "completed" }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return setMessage(data.error || "Could not update booking status.");

@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BookingDetailsEditor, { type EditableBooking } from "@/components/BookingDetailsEditor";
@@ -148,10 +149,10 @@ export default function OwnerToday({ owner, permissions, recording, name, counts
   async function complete(b: EditableBooking) {
     if (!canComplete(b) || busy.current) return;
     if (b.fieldWork && b.fieldWork.state !== "approved") return;
-    if (!window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nMark this appointment complete? This may send the usual service-completed notification. Payment status will not change.")) return;
+    if (!(await confirmCustomerKeys("Mark this appointment complete? A completion notice may be sent to the customer. Payment status will not change."))) return;
     busy.current = true; setCompleting(b.id); setCompleteError(null);
     try {
-      const response = await fetch("/api/bookings/" + encodeURIComponent(b.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "completed" }) });
+      const response = await fetch("/api/bookings/" + encodeURIComponent(b.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "completed", keyReturnConfirmed: true }) });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw Error(result?.error || "Could not mark this appointment complete.");
       setBookings(list => list.map(item => item.id === b.id ? { ...item, status: "completed" } : item));

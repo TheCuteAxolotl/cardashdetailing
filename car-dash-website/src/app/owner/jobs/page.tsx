@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 import ShiftClock from "@/components/ShiftClock";
 import JobCollections from "@/components/JobCollections";
 import { useEffect, useState } from "react";
@@ -213,9 +214,9 @@ export default function JobsPage() {
     setError("");
     setNotice("");
   }
-  function act(action: string) {
+  async function act(action: string) {
     if (!job) return;
-    if (action === "submit" && !window.confirm("RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nFinish this job and submit it for owner review?")) return;
+    if (["submit", "approve"].includes(action) && !(await confirmCustomerKeys(action === "submit" ? "Finish this job and submit it for owner review?" : "Approve the job and confirm handoff?"))) return;
     return perform(
       () =>
         request(
@@ -224,6 +225,7 @@ export default function JobsPage() {
             id: job.id,
             version: job.version,
             action,
+            keyReturnConfirmed: ["submit", "approve"].includes(action),
             damageNotes: damage,
             workNotes: work,
             checks,

@@ -1,3 +1,4 @@
+import { keyReturnRequired, KEY_RETURN_ERROR } from "@/lib/key-return-policy";
 import { refreshBookingLoyalty } from "@/lib/loyalty-sync";
 import { KEEP_SERVICE_KEY, replacePricingNoteLines, resolveOwnerPricing } from "@/lib/booking-catalog";
 import { loadCatalogSource } from "@/lib/booking-catalog-source";
@@ -174,6 +175,10 @@ export async function PUT(
     const nextStatus = String(body.status || "").trim().toLowerCase();
     if (!["pending", "confirmed", "completed", "cancelled"].includes(nextStatus)) {
       return NextResponse.json({ error: "Invalid booking status" }, { status: 400 });
+    }
+
+    if (keyReturnRequired(nextStatus === "completed" && existing.status !== "completed", body.keyReturnConfirmed)) {
+      return NextResponse.json({ error: KEY_RETURN_ERROR }, { status: 409 });
     }
 
     const booking = nextStatus === "pending" || nextStatus === "confirmed"

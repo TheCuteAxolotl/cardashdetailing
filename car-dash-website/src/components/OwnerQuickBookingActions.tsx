@@ -1,4 +1,5 @@
 "use client";
+import { confirmCustomerKeys } from "@/lib/confirm-customer-keys";
 
 import { useMemo, useState } from "react";
 import type { EditableBooking } from "@/components/BookingDetailsEditor";
@@ -40,12 +41,12 @@ export default function OwnerQuickBookingActions({bookings,today,loaded,onEdit,o
   async function change(action:"completed"|"cancelled"|"confirmed"|"archive") {
     if(!booking||busy||recording) return;
     const b=booking;
-    const desc=action==="archive"?"Archive this booking? It will be available in change history.":action==="cancelled"?"Cancel this booking? A cancellation notice may be sent to the customer.":action==="confirmed"?"Confirm this booking and notify the customer?":"RETURN THE CUSTOMER’S KEYS BEFORE LEAVING.\n\nCheck your pockets and equipment. Press OK only if you returned the keys to the customer or their agreed location, or never received any keys. Press Cancel if you still have them.\n\nMark this booking completed? A completion notice may be sent to the customer.";
-    if(!window.confirm(desc+"\n\n"+b.customerName+" · "+b.serviceName)) return;
+    const desc=action==="archive"?"Archive this booking? It will be available in change history.":action==="cancelled"?"Cancel this booking? A cancellation notice may be sent to the customer.":action==="confirmed"?"Confirm this booking and notify the customer?":"Mark this booking completed? A completion notice may be sent to the customer.";
+    if (action === "completed" ? !(await confirmCustomerKeys(desc)) : !window.confirm(desc+"\n\n"+b.customerName+" · "+b.serviceName)) return;
     setBusy(true);setMessage("");setError("");
     try{
       const r=await fetch("/api/bookings/"+encodeURIComponent(b.id),action==="archive"?{method:"DELETE"}:{
-        method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:action})
+        method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:action,keyReturnConfirmed:action==="completed"})
       });
       const data=await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(data.error||"Could not update booking.");
