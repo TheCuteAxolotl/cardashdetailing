@@ -115,7 +115,7 @@ export default function BookingServiceCatalog({
         })}
       </div>
     ) : (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {configs[category].packages.map(pkg => {
           const id = "package:" + category + ":" + pkg.id;
           const checked = selected === id;
